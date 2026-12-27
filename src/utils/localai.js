@@ -1,3 +1,5 @@
+const { createWavBuffer, calculateRms } = require('../audioUtils');
+const { readStreamingResponse } = require('./chat-stream');
 const fs = require('fs');
 const path = require('path');
 const { getSystemPrompt } = require('./prompts');
@@ -62,19 +64,6 @@ function resample24kTo16k(inputBuffer) {
     return outputBuffer;
 }
 
-function calculateRms(pcm16Buffer) {
-    const samples = pcm16Buffer.length / 2;
-    if (samples === 0) return 0;
-
-    let sumSquares = 0;
-    for (let i = 0; i < samples; i++) {
-        const sample = pcm16Buffer.readInt16LE(i * 2) / 32768;
-        sumSquares += sample * sample;
-    }
-
-    return Math.sqrt(sumSquares / samples);
-}
-
 function processVad(pcm16kBuffer) {
     const rms = calculateRms(pcm16kBuffer);
     const isVoice = rms > vadConfig.energyThreshold;
@@ -109,33 +98,12 @@ function processVad(pcm16kBuffer) {
     }
 }
 
-function createWavBuffer(pcm16Buffer) {
-    const header = Buffer.alloc(44);
-    const byteRate = 16000 * 2;
-
-    header.write('RIFF', 0);
-    header.writeUInt32LE(36 + pcm16Buffer.length, 4);
-    header.write('WAVE', 8);
-    header.write('fmt ', 12);
-    header.writeUInt32LE(16, 16);
-    header.writeUInt16LE(1, 20);
-    header.writeUInt16LE(1, 22);
-    header.writeUInt32LE(16000, 24);
-    header.writeUInt32LE(byteRate, 28);
-    header.writeUInt16LE(2, 32);
-    header.writeUInt16LE(16, 34);
-    header.write('data', 36);
-    header.writeUInt32LE(pcm16Buffer.length, 40);
-
-    return Buffer.concat([header, pcm16Buffer]);
-}
-
 async function transcribeAudio(pcm16kBuffer) {
     if (!whisperBaseUrl) {
         throw new Error('Whisper server is not running');
     }
 
-    const wavBuffer = createWavBuffer(pcm16kBuffer);
+    const wavBuffer = createWavBuffer(pcm16kBuffer, 16000);
     const formData = new FormData();
     formData.append('file', new Blob([wavBuffer], { type: 'audio/wav' }), 'speech.wav');
     formData.append('response_format', 'json');
@@ -183,34 +151,6 @@ async function handleSpeechEnd(audioData) {
     }
 }
 
-async function readStreamingResponse(response, onText) {
-    const decoder = new TextDecoder();
-    let pendingText = '';
-    let fullText = '';
-
-    for await (const chunk of response.body) {
-        pendingText += decoder.decode(chunk, { stream: true });
-        const lines = pendingText.split('\n');
-        pendingText = lines.pop() || '';
-
-        for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-
-            const data = line.slice(6).trim();
-            if (!data || data === '[DONE]') continue;
-
-            const event = JSON.parse(data);
-            const token = event.choices?.[0]?.delta?.content || '';
-            if (!token) continue;
-
-            fullText += token;
-            onText(fullText);
-        }
-    }
-
-    return fullText;
-}
-
 async function requestLlama(messages, onText) {
     if (!llamaBaseUrl) {
         throw new Error('Llama server is not running');
@@ -253,7 +193,7 @@ async function sendToLlama(transcription) {
 
         let isFirst = true;
         const fullText = await requestLlama(messages, text => {
-            sendToRenderer(isFirst ? 'new-response' : 'update-response', text);
+            sendToRenderer(isFirst ? 'new-response' : 'update-response', { question: transcription, answer: text });
             isFirst = false;
         });
 

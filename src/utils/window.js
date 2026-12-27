@@ -1,17 +1,18 @@
-const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
+const { BrowserWindow, desktopCapturer, globalShortcut, ipcMain, screen, session } = require('electron');
 const path = require('node:path');
 const storage = require('../storage');
 
 let mouseEventsIgnored = false;
 
-const DEFAULT_MAIN_WINDOW_SIZE = { width: 1100, height: 800 };
-const MIN_WINDOW_SIZE = { width: 700, height: 320 };
+const DEFAULT_MAIN_WINDOW_SIZE = { width: 760, height: 540 };
+const MIN_WINDOW_SIZE = { width: 620, height: 320 };
 
 function createWindow(sendToRenderer, geminiSessionRef) {
     let windowWidth = DEFAULT_MAIN_WINDOW_SIZE.width;
     let windowHeight = DEFAULT_MAIN_WINDOW_SIZE.height;
 
     const mainWindow = new BrowserWindow({
+        show: false,
         width: windowWidth,
         height: windowHeight,
         minWidth: MIN_WINDOW_SIZE.width,
@@ -32,7 +33,6 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         backgroundColor: '#00000000',
     });
 
-    const { session, desktopCapturer } = require('electron');
     session.defaultSession.setDisplayMediaRequestHandler(
         (request, callback) => {
             desktopCapturer.getSources({ types: ['screen'] }).then(sources => {
@@ -66,6 +66,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         }
     }
 
+    mainWindow.once('ready-to-show', () => mainWindow.show());
     mainWindow.loadFile(path.join(__dirname, '../index.html'));
 
     // After window is created, initialize keybinds
@@ -293,9 +294,38 @@ function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessi
 }
 
 function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
+    let setupBounds;
+    ipcMain.on('live-panel-height', (event, height) => {
+        if (!setupBounds || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || !Number.isFinite(height)) return;
+        const bounds = mainWindow.getBounds();
+        const area = screen.getDisplayMatching(bounds).workArea;
+        const nextHeight = Math.max(56, Math.min(Math.ceil(height), area.height - 32));
+        const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - nextHeight));
+        if (bounds.height !== nextHeight || bounds.y !== y) mainWindow.setBounds({ ...bounds, height: nextHeight, y });
+    });
+
+    ipcMain.handle('list-analysis-windows', async event => {
+        if (mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return [];
+        const ownId = mainWindow.getMediaSourceId();
+        const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
+        return sources.filter(source => source.id !== ownId && source.name).map(({ id, name }) => ({ id, name }));
+    });
+
     ipcMain.on('view-changed', (event, view) => {
         if (!mainWindow.isDestroyed()) {
             const isLiveMode = view === 'assistant';
+            if (isLiveMode && !setupBounds) {
+                setupBounds = mainWindow.getBounds();
+                const area = screen.getDisplayMatching(setupBounds).workArea;
+                const width = Math.min(760, area.width);
+                mainWindow.setMinimumSize(560, 56);
+                mainWindow.setBounds({ width, height: 108, x: area.x + Math.round((area.width - width) / 2), y: area.y + 24 });
+            } else if (!isLiveMode && setupBounds) {
+                mainWindow.setMinimumSize(MIN_WINDOW_SIZE.width, MIN_WINDOW_SIZE.height);
+                mainWindow.setPosition(setupBounds.x, setupBounds.y);
+                mainWindow.setSize(setupBounds.width, setupBounds.height);
+                setupBounds = null;
+            }
 
             if (process.platform !== 'win32') {
                 mainWindow.setAlwaysOnTop(isLiveMode);

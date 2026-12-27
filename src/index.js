@@ -92,8 +92,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-credentials', async (event, credentials) => {
         try {
-            storage.setCredentials(credentials);
-            return { success: true };
+            return { success: storage.setCredentials(credentials) };
         } catch (error) {
             console.error('Error setting credentials:', error);
             return { success: false, error: error.message };

@@ -2,8 +2,12 @@ const { GoogleGenAI, Modality } = require('@google/genai');
 const { BrowserWindow, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const { saveDebugAudio } = require('../audioUtils');
-const { getSystemPrompt } = require('./prompts');
-const { getAvailableModel, incrementLimitCount, getApiKey, getGroqApiKey, incrementCharUsage, getConfig } = require('../storage');
+const { getInterviewInstructions, getSystemPrompt, getTranscriptionVocabulary } = require('./prompts');
+const {
+    getAvailableModel, incrementLimitCount, getApiKey, getGroqApiKey, incrementCharUsage, getConfig, getCredentials, getPreferences,
+} = require('../storage');
+const { createCustomApiSession } = require('./chat-api');
+const { createOpenRouterSession } = require('./openrouter');
 const { connectCloud, sendCloudAudio, sendCloudText, sendCloudImage, closeCloud, isCloudActive, setOnTurnComplete } = require('./cloud');
 const { startTransportLog, logTransportEvent, closeTransportLog } = require('./transportLogger');
 
@@ -14,8 +18,9 @@ function getLocalAi() {
     return _localai;
 }
 
-// Provider mode: 'byok', 'cloud', or 'local'
 let currentProviderMode = 'byok';
+let chatApiSession = null;
+let listeningPaused = false;
 
 // Groq conversation history for context
 let groqConversationHistory = [];
@@ -362,7 +367,7 @@ async function sendToGroq(transcription) {
                             fullText += token;
                             const displayText = stripThinkingTags(fullText);
                             if (displayText) {
-                                sendToRenderer(isFirst ? 'new-response' : 'update-response', displayText);
+                                sendToRenderer(isFirst ? 'new-response' : 'update-response', { question: transcription, answer: displayText });
                                 isFirst = false;
                             }
                         }
@@ -593,7 +598,7 @@ async function sendToGemma(transcription) {
             const chunkText = chunk.text;
             if (chunkText) {
                 fullText += chunkText;
-                sendToRenderer(isFirst ? 'new-response' : 'update-response', fullText);
+                sendToRenderer(isFirst ? 'new-response' : 'update-response', { question: transcription, answer: fullText });
                 isFirst = false;
             }
         }
@@ -690,7 +695,9 @@ async function initializeGeminiSession(apiKey, customPrompt = '', profile = 'int
                     if (!hasGroqKey() && message.serverContent?.outputTranscription?.text) {
                         const isFirstChunk = messageBuffer === '';
                         messageBuffer += message.serverContent.outputTranscription.text;
-                        sendToRenderer(isFirstChunk ? 'new-response' : 'update-response', messageBuffer);
+                        sendToRenderer(isFirstChunk ? 'new-response' : 'update-response', {
+                            question: currentTranscription.trim(), answer: messageBuffer,
+                        });
                     }
 
                     if (message.serverContent?.generationComplete) {
@@ -911,6 +918,10 @@ async function startMacOSAudioCapture(geminiSessionRef) {
     let audioBuffer = Buffer.alloc(0);
 
     systemAudioProc.stdout.on('data', data => {
+        if (listeningPaused) {
+            audioBuffer = Buffer.alloc(0);
+            return;
+        }
         audioBuffer = Buffer.concat([audioBuffer, data]);
 
         while (audioBuffer.length >= CHUNK_SIZE) {
@@ -921,6 +932,8 @@ async function startMacOSAudioCapture(geminiSessionRef) {
 
             if (currentProviderMode === 'cloud') {
                 sendCloudAudio(monoChunk);
+            } else if (currentProviderMode === 'chat-api') {
+                chatApiSession.systemAudio(monoChunk);
             } else if (currentProviderMode === 'local') {
                 getLocalAi().processLocalAudio(monoChunk);
             } else {
@@ -1015,10 +1028,12 @@ async function sendImageToGeminiHttp(base64Data, prompt) {
             { text: prompt },
         ];
 
+        const instructions = getInterviewInstructions(currentProfile);
         console.log(`Sending image to ${model} (streaming)...`);
         const response = await ai.models.generateContentStream({
             model: model,
             contents: contents,
+            config: instructions ? { systemInstruction: instructions } : undefined,
         });
 
         // Increment count after successful call
@@ -1049,9 +1064,58 @@ async function sendImageToGeminiHttp(base64Data, prompt) {
     }
 }
 
+function sendChatApiAudio(data, processFrame) {
+    // Each capture frame is 100 ms of mono 24 kHz 16-bit PCM (4800 bytes).
+    if (typeof data !== 'string' || data.length !== 6400) return { success: false, error: 'Invalid audio frame' };
+    const frame = Buffer.from(data, 'base64');
+    if (frame.length !== 4800) return { success: false, error: 'Invalid audio frame' };
+    processFrame(frame);
+    return { success: true };
+}
+
 function setupGeminiIpcHandlers(geminiSessionRef) {
     // Store the geminiSessionRef globally for reconnection access
     global.geminiSessionRef = geminiSessionRef;
+
+    async function initializeChatApi(createSession) {
+        if (chatApiSession) return { success: false, error: 'A chat session is already starting or active.' };
+        let session;
+        try {
+            const { selectedProfile, customPrompt, selectedLanguage } = getPreferences();
+            session = createSession({
+                interviewMode: Boolean(getInterviewInstructions(selectedProfile)),
+                transcriptionVocabulary: getTranscriptionVocabulary(selectedProfile, customPrompt),
+                language: selectedLanguage?.split('-')[0],
+                systemPrompt: getSystemPrompt(selectedProfile, customPrompt, false),
+                sendToRenderer,
+                saveConversationTurn,
+                saveScreenAnalysis,
+            });
+            chatApiSession = session;
+            await session.connect();
+            if (chatApiSession !== session) return { success: false, error: 'Connection cancelled.' };
+            initializeNewSession(selectedProfile, customPrompt);
+            currentProviderMode = 'chat-api';
+            sendToRenderer('update-status', session.audioEnabled ? 'Listening...' : 'Ready');
+            return { success: true, audioEnabled: session.audioEnabled, screenOnly: session.screenOnly };
+        } catch (error) {
+            session?.close();
+            if (chatApiSession === session) chatApiSession = null;
+            return { success: false, error: error.message };
+        }
+    }
+
+    ipcMain.handle('initialize-openrouter', () => initializeChatApi(options => {
+        const apiKey = getCredentials().openRouterApiKey;
+        const model = getConfig().openRouterModel;
+        if (typeof apiKey !== 'string' || !apiKey.trim()) throw new Error('Enter your OpenRouter API key.');
+        if (typeof model !== 'string' || !model.trim()) throw new Error('Enter an OpenRouter model ID.');
+        return createOpenRouterSession({ ...options, apiKey: apiKey.trim(), model: model.trim() });
+    }));
+
+    ipcMain.handle('initialize-custom-api', () => initializeChatApi(options =>
+        createCustomApiSession({ ...options, connection: getCredentials().customApi })
+    ));
 
     ipcMain.handle('initialize-cloud', async (event, token, profile, userContext) => {
         try {
@@ -1061,7 +1125,8 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
                 saveConversationTurn(transcription, response);
             });
             sendToRenderer('session-initializing', true);
-            await connectCloud(token, profile, userContext);
+            const context = [userContext, getInterviewInstructions(profile)].filter(Boolean).join('\n\n');
+            await connectCloud(token, profile, context);
             sendToRenderer('session-initializing', false);
             return true;
         } catch (err) {
@@ -1099,7 +1164,17 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         return cancelled;
     });
 
+    ipcMain.on('pause-listening', (event, paused) => {
+        if (typeof paused !== 'boolean') return;
+        listeningPaused = paused;
+        if (paused) chatApiSession?.discardPartialSpeech();
+    });
+
     ipcMain.handle('send-audio-content', async (event, { data, mimeType }) => {
+        if (listeningPaused) return { success: true };
+        if (currentProviderMode === 'chat-api') {
+            return sendChatApiAudio(data, chatApiSession.systemAudio);
+        }
         if (currentProviderMode === 'cloud') {
             try {
                 const pcmBuffer = Buffer.from(data, 'base64');
@@ -1135,6 +1210,10 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
 
     // Handle microphone audio on a separate channel
     ipcMain.handle('send-mic-audio-content', async (event, { data, mimeType }) => {
+        if (listeningPaused) return { success: true };
+        if (currentProviderMode === 'chat-api') {
+            return sendChatApiAudio(data, chatApiSession.micAudio);
+        }
         if (currentProviderMode === 'cloud') {
             try {
                 const pcmBuffer = Buffer.from(data, 'base64');
@@ -1184,6 +1263,10 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
 
             process.stdout.write('!');
 
+            if (currentProviderMode === 'chat-api') {
+                return chatApiSession.sendImage(data, typeof prompt === 'string' && prompt.trim() ? prompt : 'Analyze this screenshot.');
+            }
+
             if (currentProviderMode === 'cloud') {
                 const sent = sendCloudImage(data);
                 if (!sent) {
@@ -1209,6 +1292,8 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         if (!text || typeof text !== 'string' || text.trim().length === 0) {
             return { success: false, error: 'Invalid text message' };
         }
+
+        if (currentProviderMode === 'chat-api') return chatApiSession.sendText(text.trim());
 
         if (currentProviderMode === 'cloud') {
             try {
@@ -1277,8 +1362,19 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
     });
 
     ipcMain.handle('close-session', async event => {
+        listeningPaused = false;
         try {
             stopMacOSAudioCapture();
+
+            if (chatApiSession) {
+                chatApiSession.close();
+                chatApiSession = null;
+            }
+            if (currentProviderMode === 'chat-api') {
+                currentProviderMode = 'byok';
+                closeTransportLog();
+                return { success: true };
+            }
 
             if (currentProviderMode === 'cloud') {
                 closeCloud();

@@ -246,6 +246,7 @@ export class CustomizeView extends LitElement {
     getProfiles() {
         return [
             { value: 'interview', name: 'Job Interview' },
+            { value: 'fullstack-ai', name: 'Full-stack & AI Engineer' },
             { value: 'sales', name: 'Sales Call' },
             { value: 'meeting', name: 'Business Meeting' },
             { value: 'presentation', name: 'Presentation' },

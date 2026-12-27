@@ -1,161 +1,100 @@
-<img width="1299" height="424" alt="cd (1)" src="https://github.com/user-attachments/assets/b25fff4d-043d-4f38-9985-f832ae0d0f6e" />
+# NeuroCue AI
 
-## Recall.ai - API for desktop recording
+NeuroCue AI is an open-source desktop assistant for live conversations and study sessions. It can use conversation audio and optional screen context to create suggested responses in a desktop overlay. Choose a hosted AI provider with your own API key, an OpenAI-compatible service, or local models.
 
-If you’re looking for a hosted desktop recording API, consider checking out [Recall.ai](https://www.recall.ai/product/desktop-recording-sdk/?utm_source=github&utm_medium=sponsorship&utm_campaign=sohzm-cheating-daddy), an API that records Zoom, Google Meet, Microsoft Teams, in-person meetings, and more.
-
-This project is sponsored by Recall.ai.
-
----
-
-<h1 align="center">Cheating Daddy</h1>
-
-<p align="center">
-  <strong>A free, open-source desktop AI assistant that listens to your interview, meeting or call, sees your screen, and suggests answers in real time. Hidden from screen sharing. Windows and macOS.</strong>
-</p>
-
-<p align="center">
-  A free, open-source alternative to Cluely, Final Round AI, Interview Coder, Parakeet AI and LockedIn AI.
-</p>
-
-<p align="center">
-  <a href="https://cheatingdaddy.com/download"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white"></a>
-  <a href="https://cheatingdaddy.com/download"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/sohzm/cheating-daddy/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/sohzm/cheating-daddy?style=flat-square"></a>
-  <img alt="127k+ downloads" src="https://img.shields.io/badge/downloads-127k%2B-brightgreen?style=flat-square">
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/sohzm/cheating-daddy?style=flat-square"></a>
-  <a href="https://discord.gg/By8HjKQm5G"><img alt="Discord" src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://cheatingdaddy.com">Website</a> ·
-  <a href="https://cheatingdaddy.com/download">Download</a> ·
-  <a href="https://cheatingdaddy.com/help/setup">Setup guide</a> ·
-  <a href="https://cheatingdaddy.com/help">Help</a> ·
-  <a href="https://cheatingdaddy.com/compare">Compare</a> ·
-  <a href="https://cheatingdaddy.com/blog">Blog</a> ·
-  <a href="https://discord.gg/By8HjKQm5G">Discord</a>
-</p>
-
-
----
-
-## What is Cheating Daddy?
-
-Cheating Daddy is a real-time AI copilot for live conversations. It transcribes what the other person says, looks at what's on your screen, and shows suggested answers in a small overlay that only you can see. It was one of the first open-source tools of its kind and has **5.7k+ GitHub stars** and **127k+ downloads**.
-
-Use it for:
-
-- **[Coding interviews](https://cheatingdaddy.com/for/coding-interviews):** LeetCode-style problems, live coding, explaining your code
-- **[System design interviews](https://cheatingdaddy.com/for/system-design-interviews)**
-- **[Behavioral interviews](https://cheatingdaddy.com/for/behavioral-interviews)**
-- **Product management, consulting case and finance interviews**
-- **[Sales calls](https://cheatingdaddy.com/for/sales-calls) and negotiations**
-- **[Meetings and presentations](https://cheatingdaddy.com/for/meetings)**
-
-It works with Zoom, Google Meet, Microsoft Teams and any other app that plays audio and shows on your screen.
+> **Use responsibly.** Follow the rules and consent requirements of your school, workplace, meeting, and AI provider. Tell participants when required. Do not use the app to misrepresent your abilities or bypass an assessment's rules.
 
 ## Features
 
-- **Live answers as the conversation happens:** real-time transcription turns spoken questions into suggested answers while the call is still going.
-- **Sees your screen and hears the call:** answers use both the audio and what's on screen, such as a coding problem or a shared slide.
-- **Hidden from screen sharing:** the overlay doesn't appear in screen shares, recordings or other capture software.
-- **Click-through overlay:** keep typing in your editor or browser through the assistant, without switching windows.
-- **Stays out of the way:** hidden from the Windows taskbar, plus a [System Host build](https://cheatingdaddy.com/download) with a neutral name and icon.
-- **Personalized answers:** add your resume, the job description, company info or any other context.
-- **Profiles:** interview, sales call, business meeting, presentation and negotiation.
-- **Keyboard-first:** move, hide and control everything with shortcuts.
-- **Run it your way:** fully [local with no API key](https://cheatingdaddy.com/help/local-mode), free with your own Gemini or Groq API key, or Cheating Daddy Cloud with no setup.
+- **Multiple AI providers:** Gemini/Groq, OpenRouter, custom OpenAI-compatible endpoints, or local models.
+- **Audio and screen context:** capture conversation audio and optionally provide screenshots to a model that supports images.
+- **Local AI option:** run local language and transcription models through bundled native runners. Model files and runners are downloaded on first use.
+- **Conversation profiles and custom context:** tailor the assistant for the task and add notes that should inform its responses.
+- **Desktop overlay and shortcuts:** view streaming suggestions, move or hide the window, and send a manual prompt.
+- **Conversation history:** review and manage saved session history from the app.
+- **Windows and macOS:** Linux packaging is available, but audio capture support may be limited.
 
-## How it compares
+## How a session works
 
-|  | Cheating Daddy | Cluely | Final Round AI | LockedIn AI |
-|---|:---:|:---:|:---:|:---:|
-| Open source, code you can audit | ✅ | ❌ | ❌ | ❌ |
-| Free forever with your own API key | ✅ | ❌ | ❌ | ❌ |
-| Live answers from audio and screen | ✅ | ✅ | ✅ | ✅ |
-| Desktop app for Windows and macOS | ✅ | ✅ | ✅ | ✅ |
-| Hidden from screen sharing | ✅ | ✅ | ✅ | ✅ |
+1. **Choose a provider** on the home screen.
+   - **Gemini or Groq:** enter your Gemini API key. A Groq key is optional; when it is not configured, Gemini is used for answers.
+   - **OpenRouter:** enter an OpenRouter API key and choose a response model. Audio transcription uses OpenRouter's Whisper model.
+   - **Custom API:** enter an OpenAI-compatible server URL, model ID, and any required key. Configure a separate transcription service if needed.
+   - **Local AI:** choose a language model and Whisper model. NeuroCue AI downloads the required runner and model files the first time.
+2. **Add context** in Customize, such as a prompt, notes, or a profile.
+3. **Start a session** and choose the screen/audio sources the app requests. Grant operating-system permissions when prompted.
+4. **Review suggestions** in the assistant window. Use the configured keyboard shortcut (by default, `Ctrl+Enter` on Windows or `Cmd+Enter` on macOS) to send a manual prompt.
+5. **End the session** when finished. Review or delete saved conversations from History.
 
-Looking for a free, open-source **[Cluely alternative](https://cheatingdaddy.com/alternatives/cluely)**, **[Final Round AI alternative](https://cheatingdaddy.com/alternatives/final-round-ai)**, **[Interview Coder alternative](https://cheatingdaddy.com/alternatives/interview-coder)**, **[Parakeet AI alternative](https://cheatingdaddy.com/alternatives/parakeet-ai)** or **[LockedIn AI alternative](https://cheatingdaddy.com/alternatives/lockedin-ai)**? That's what Cheating Daddy is. See the [full comparison](https://cheatingdaddy.com/compare) and [what each tool costs](https://cheatingdaddy.com/pricing-compared).
+The exact data path depends on the selected provider. With a hosted provider, audio, prompts, and any submitted screenshots are sent to that provider. Local AI processes session content on the computer after its model files have been downloaded. Credentials and preferences are stored in the user's local NeuroCue AI configuration files; do not share those files.
 
-## Pricing
+## Requirements
 
-| Plan | Price | What you get |
-|---|---|---|
-| **Free** | $0, forever | The full open-source app. Run it locally with no API key, or bring your own Gemini or Groq API key and pay your provider directly. |
-| **Hour packs** | Pay per hour | No API key needed, top AI models, an in-depth interview report; hours never expire, no subscription |
-| **Lifetime** | Pay once | Same as hour packs, with 60 hours every month (fair use) |
+- Windows 10/11 or a supported macOS version. Linux may work, but is experimental.
+- For development: Git, Node.js (current LTS recommended), and npm.
+- A provider API key for hosted modes, or enough disk space and memory for the selected local models.
+- Screen recording and audio permissions on macOS. On Windows, screen text recognition uses the installed Windows OCR language.
 
-See current prices at [cheatingdaddy.com](https://cheatingdaddy.com/#pricing).
-
-## Getting started
-
-1. [Download the app](https://cheatingdaddy.com/download) for macOS or Windows.
-2. Sign in to Cheating Daddy Cloud, paste a free API key from [Google AI Studio](https://aistudio.google.com/apikey) ([guide](https://cheatingdaddy.com/help/api-key)), or turn on [local mode](https://cheatingdaddy.com/help/local-mode). Full walkthrough: [setup guide](https://cheatingdaddy.com/help/setup).
-3. Pick a profile and add any context, like your resume or the job description.
-4. Start a session before your call. Answers appear in the overlay as questions are asked.
-
-> [!NOTE]
-> Use the latest version of macOS or Windows; older versions have limited support. On macOS, grant screen recording and audio permissions ([guide](https://cheatingdaddy.com/help/macos-audio)).
-
-> [!TIP]
-> When testing on your own, it answers questions from the *other* side of the call. Play an interview video or have a friend ask you something, instead of asking it directly.
-
-## Keyboard shortcuts
-
-| Action | macOS | Windows |
-|---|---|---|
-| Move window | `Option` + arrow keys | `Ctrl` + arrow keys |
-| Show or hide | `Cmd` + `\` | `Ctrl` + `\` |
-| Toggle click-through | `Cmd` + `M` | `Ctrl` + `M` |
-| Send a manual prompt / next step | `Cmd` + `Enter` | `Ctrl` + `Enter` |
-| Previous / next response | `Cmd` + `[` / `]` | `Ctrl` + `[` / `]` |
-| Scroll response | `Cmd` + `Shift` + `Up` / `Down` | `Ctrl` + `Shift` + `Up` / `Down` |
-| Emergency erase | `Cmd` + `Shift` + `E` | `Ctrl` + `Shift` + `E` |
-
-You can change any shortcut in settings.
-
-## FAQ
-
-**Is Cheating Daddy free?**
-Yes. The app is 100% free and open source. You can use it with your own API key and pay only your AI provider. Cheating Daddy Cloud is an optional paid tier that handles the AI for you.
-
-**Is it open source?**
-Yes, the code is in this repository.
-
-**Which platforms does it support?**
-Windows and macOS.
-
-**Is it visible on screen share?**
-No. It doesn't appear in screen shares, recordings or capture software.
-
-**Does it work with Zoom, Google Meet and Teams?**
-Yes. It listens to your system audio and reads your screen, so it works with any meeting app.
-
-**Is it automatic?**
-Yes. It answers from screen and audio automatically. Press `Ctrl`/`Cmd` + `Enter` to send a manual prompt.
-
-**Can I customize the answers?**
-Yes. Add your resume, the job description, company info or any other context.
-
-**How do I get help?**
-Join the [Discord](https://discord.gg/By8HjKQm5G) or [open an issue](https://github.com/sohzm/cheating-daddy/issues).
-
-## Build from source
+## Install and run from source
 
 ```bash
-git clone https://github.com/sohzm/cheating-daddy.git
-cd cheating-daddy
+git clone https://github.com/shivam-srm/NeuroCue-AI-.git
+cd NeuroCue-AI-
 npm install
 npm start
 ```
 
-Audio capture uses [SystemAudioDump](https://github.com/Mohammed-Yasin-Mulla/Sound) on macOS and loopback capture on Windows. Linux builds are experimental and use microphone input only.
+The first launch in Local AI mode may download model and native-runner files. A network connection is required for those downloads and for hosted-provider modes.
+
+## Build packages
+
+Electron Forge is used to package the desktop application:
+
+```bash
+npm run package
+npm run make
+```
+
+`package` creates an unpacked application under `out/`; `make` creates platform-specific distributables when run on a supported build host. macOS signing/notarization and release publishing require maintainer credentials and are not configured by these commands.
+
+## Development workflow
+
+1. Create a branch for your change.
+2. Install dependencies with `npm install`.
+3. Run the app with `npm start` and exercise the relevant provider/platform path.
+4. Run automated tests with `npm test`.
+5. Build the distributable with `npm run package` or `npm run make` when validating packaging.
+6. Submit a pull request with a concise description, test results, and any platform-specific limitations.
+
+Tests use Node's built-in test runner. `npm run lint` is currently a placeholder; no lint configuration is included.
+
+## Project layout
+
+```text
+src/
+  components/       Lit-based application, screens, and views
+  utils/            Provider clients, streaming, local AI, OCR, and window helpers
+  assets/           UI assets and native audio helper
+  index.js          Electron main process and IPC handlers
+  preload.js        Renderer-safe application API
+  storage.js        Local preferences, credentials, and session history
+test/               Node test-runner tests
+forge.config.js     Electron Forge packaging configuration
+```
+
+## Privacy and troubleshooting
+
+- Select the provider intentionally: hosted modes send the information needed for that session to the selected provider. Review that provider's privacy and retention policies.
+- Local mode avoids sending session audio and prompts to a hosted AI provider, but downloading model files still uses the network.
+- API credentials are stored in local configuration files under the user's home directory. Keep those files private and never commit them.
+- If audio or screen capture is unavailable, check the operating-system privacy permissions and selected capture source, then restart NeuroCue AI.
+- If a hosted request fails, verify the provider URL, model ID, API key, account limits, and whether the model accepts image input when screenshots are enabled.
+- For local model startup or download issues, check available disk space, network access, and the app's console output.
+
+## Upstream attribution
+
+NeuroCue AI is based on the GPL-3.0-licensed [Cheating Daddy](https://github.com/sohzm/cheating-daddy) project and retains its license. This repository includes subsequent NeuroCue AI changes. See [LICENSE](LICENSE) for the full license text.
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+GNU General Public License v3.0. See [LICENSE](LICENSE).

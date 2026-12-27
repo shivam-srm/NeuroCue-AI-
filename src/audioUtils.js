@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Convert raw PCM to WAV format for easier playback and verification
-function pcmToWav(pcmBuffer, outputPath, sampleRate = 24000, channels = 1, bitDepth = 16) {
+function createWavBuffer(pcmBuffer, sampleRate = 24000, channels = 1, bitDepth = 16) {
     const byteRate = sampleRate * channels * (bitDepth / 8);
     const blockAlign = channels * (bitDepth / 8);
     const dataSize = pcmBuffer.length;
@@ -29,13 +29,25 @@ function pcmToWav(pcmBuffer, outputPath, sampleRate = 24000, channels = 1, bitDe
     header.write('data', 36);
     header.writeUInt32LE(dataSize, 40); // Subchunk2Size
 
-    // Combine header and PCM data
-    const wavBuffer = Buffer.concat([header, pcmBuffer]);
+    return Buffer.concat([header, pcmBuffer]);
+}
 
-    // Write to file
-    fs.writeFileSync(outputPath, wavBuffer);
-
+function pcmToWav(pcmBuffer, outputPath, sampleRate = 24000, channels = 1, bitDepth = 16) {
+    fs.writeFileSync(outputPath, createWavBuffer(pcmBuffer, sampleRate, channels, bitDepth));
     return outputPath;
+}
+
+function calculateRms(pcm16Buffer) {
+    const samples = pcm16Buffer.length / 2;
+    if (samples === 0) return 0;
+
+    let sumSquares = 0;
+    for (let i = 0; i < samples; i++) {
+        const sample = pcm16Buffer.readInt16LE(i * 2) / 32768;
+        sumSquares += sample * sample;
+    }
+
+    return Math.sqrt(sumSquares / samples);
 }
 
 // Analyze audio buffer for debugging
@@ -130,6 +142,8 @@ function saveDebugAudio(buffer, type, timestamp = Date.now()) {
 
 module.exports = {
     pcmToWav,
+    createWavBuffer,
+    calculateRms,
     analyzeAudioBuffer,
     saveDebugAudio,
 };

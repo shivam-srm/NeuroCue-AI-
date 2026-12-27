@@ -13,11 +13,13 @@ const DEFAULT_CONFIG = {
     groqModel: 'qwen/qwen3.6-27b',
     groqImageModel: 'qwen/qwen3.6-27b',
     disableGroqThinking: true,
+    openRouterModel: 'openai/gpt-4o-mini',
 };
 
 const DEFAULT_CREDENTIALS = {
     apiKey: '',
     groqApiKey: '',
+    openRouterApiKey: '',
 };
 
 const DEFAULT_PREFERENCES = {

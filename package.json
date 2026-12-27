@@ -1,10 +1,11 @@
 {
-    "name": "cheating-daddy",
-    "productName": "cheating-daddy",
+    "name": "neurocue-ai",
+    "productName": "NeuroCue AI",
     "version": "0.9.0",
-    "description": "Free, open-source desktop AI assistant for live interviews, meetings and calls. Real-time answers from your screen and audio, hidden from screen sharing.",
+    "description": "Open-source desktop AI assistant for live conversations with screen and audio context.",
     "main": "src/index.js",
     "scripts": {
+        "test": "node --test",
         "start": "electron-forge start",
         "package": "electron-forge package",
         "make": "electron-forge make",
@@ -26,10 +27,7 @@
         "gemini",
         "open-source"
     ],
-    "author": {
-        "name": "sohzm",
-        "email": "sohambharambe9@gmail.com"
-    },
+    "author": "shivam-srm",
     "license": "GPL-3.0",
     "dependencies": {
         "@google/genai": "^1.2.0",
@@ -49,5 +47,5 @@
         "@reforged/maker-appimage": "^5.0.0",
         "electron": "^30.0.5"
     },
-    "homepage": "https://cheatingdaddy.com"
+    "homepage": "https://github.com/shivam-srm/NeuroCue-AI-"
 }

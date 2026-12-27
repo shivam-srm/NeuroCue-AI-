@@ -1,5 +1,14 @@
 import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
 
+function isNvidiaApi(value) {
+    return URL.canParse(value) && new URL(value).origin === 'https://integrate.api.nvidia.com';
+}
+
+function changedProvider(previous, next) {
+    if (!previous || previous === next) return false;
+    return !(isNvidiaApi(previous) && isNvidiaApi(next));
+}
+
 const LOCAL_LLM_PRESETS = [
     { value: 'unsloth/Qwen3.5-0.8B-GGUF:Q4_K_M', label: 'Qwen 3.5 0.8B Q4 — 0.74 GB · Fastest' },
     { value: 'unsloth/Qwen3.5-0.8B-GGUF:Q8_0', label: 'Qwen 3.5 0.8B Q8 — 1.02 GB' },
@@ -23,7 +32,8 @@ export class MainView extends LitElement {
         }
 
         :host {
-            height: 100%;
+            min-height: 100%;
+            box-sizing: border-box;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -697,6 +707,11 @@ export class MainView extends LitElement {
         _token: { state: true },
         _geminiKey: { state: true },
         _groqKey: { state: true },
+        _customApi: { state: true },
+        _openRouterKey: { state: true },
+        _openRouterModel: { state: true },
+        _connectionError: { state: true },
+        _connecting: { state: true },
         _openaiKey: { state: true },
         _geminiLiveModel: { state: true },
         _groqModel: { state: true },
@@ -726,6 +741,15 @@ export class MainView extends LitElement {
         this._token = '';
         this._geminiKey = '';
         this._groqKey = '';
+        this._customApi = {
+            baseUrl: '', model: '', apiKey: '',
+            visionBaseUrl: '', visionModel: '', visionApiKey: '',
+            transcriptionModel: '', transcriptionBaseUrl: '', transcriptionApiKey: '',
+        };
+        this._openRouterKey = '';
+        this._openRouterModel = '';
+        this._connectionError = '';
+        this._connecting = false;
         this._openaiKey = '';
         this._geminiLiveModel = 'gemini-3.1-flash-live-preview';
         this._groqModel = 'qwen/qwen3.6-27b';
@@ -764,6 +788,9 @@ export class MainView extends LitElement {
 
             // Load keys
             this._token = creds.cloudToken || '';
+            this._customApi = { ...this._customApi, ...creds.customApi };
+            this._openRouterKey = creds.openRouterApiKey || '';
+            this._openRouterModel = config.openRouterModel || '';
             this._geminiKey = (await cheatingDaddy.storage.getApiKey().catch(() => '')) || '';
             this._groqKey = (await cheatingDaddy.storage.getGroqApiKey().catch(() => '')) || '';
             this._openaiKey = creds.openaiKey || '';
@@ -908,13 +935,15 @@ export class MainView extends LitElement {
         const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
         if ((isMac ? e.metaKey : e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault();
-            this._handleStart();
+            this.handleStart();
         }
     }
 
     // ── Persistence ──
 
     async _saveMode(mode) {
+        if (this._connecting) return;
+        this._connectionError = '';
         this._mode = mode;
         this._tokenError = false;
         this._keyError = false;
@@ -1019,8 +1048,32 @@ export class MainView extends LitElement {
 
     // ── Start ──
 
-    _handleStart() {
-        if (this.isInitializing || this.downloadProgress.active) return;
+    async handleStart() {
+        if (this._connecting || this.isInitializing || this.downloadProgress.active) return;
+
+        if (this._mode === 'openrouter' || this._mode === 'custom-api') {
+            this._connecting = true;
+            this._connectionError = '';
+            try {
+                if (this._mode === 'custom-api') {
+                    if (isNvidiaApi(this._customApi.baseUrl)) {
+                        if (!this._customApi.apiKey.trim()) throw new Error('Enter your NVIDIA API key.');
+                        this._updateCustomApi('model', this._customApi.model.trim().toLowerCase());
+                    }
+                    if (this._customApi.transcriptionApiKey.trim() && !this._customApi.transcriptionBaseUrl.trim()) {
+                        throw new Error('Enter the transcription API base URL for this key.');
+                    }
+                    const saved = await cheatingDaddy.storage.setCredentials({ customApi: this._customApi });
+                    if (!saved.success) throw new Error('Could not save the custom API settings.');
+                }
+                this._connectionError = (await this.onStart()) || '';
+            } catch (error) {
+                this._connectionError = error.message;
+            } finally {
+                this._connecting = false;
+            }
+            return;
+        }
 
         if (this._mode === 'byok') {
             if (!this._geminiKey.trim()) {
@@ -1101,8 +1154,8 @@ export class MainView extends LitElement {
         return html`
             <button
                 class="start-button ${this.isInitializing || isDownloading ? 'disabled' : ''}"
-                ?disabled=${this.isInitializing || isDownloading}
-                @click=${() => this._handleStart()}
+                ?disabled=${this.isInitializing || isDownloading || this._connecting}
+                @click=${this.handleStart}
             >
                 <canvas class="btn-aurora"></canvas>
                 <canvas class="btn-dither"></canvas>
@@ -1115,7 +1168,7 @@ export class MainView extends LitElement {
                         : ''
                 }
                 <span class="btn-label">
-                    ${isDownloading ? (hasPercentage ? `${percentage}%` : 'Preparing...') : 'Start Session'}
+                    ${isDownloading ? (hasPercentage ? `${percentage}%` : 'Preparing...') : this._connecting ? 'Connecting...' : 'Start Session'}
                     ${isDownloading ? '' : html`<span class="shortcut-hint">${isMac ? cmdIcon : ctrlIcon}${enterIcon}</span>`}
                 </span>
             </button>
@@ -1238,7 +1291,136 @@ export class MainView extends LitElement {
             <!-- Cloud promo intentionally removed from the active UI. -->
 
             <div class="mode-links">
+                <button class="mode-link" @click=${() => this._saveMode('openrouter')}>Use OpenRouter</button>
+                <button class="mode-link" @click=${() => this._saveMode('custom-api')}>Use custom API</button>
                 <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
+            </div>
+        `;
+    }
+
+    _renderOpenRouterMode() {
+        return html`
+            <div class="form-group">
+                <label class="form-label" for="openrouter-key">OpenRouter API Key</label>
+                <input id="openrouter-key" type="password" placeholder="Required" .value=${this._openRouterKey} ?disabled=${this._connecting}
+                    @input=${event => {
+                        this._openRouterKey = event.target.value;
+                        this._connectionError = '';
+                        cheatingDaddy.storage.setCredentials({ openRouterApiKey: this._openRouterKey.trim() });
+                    }} />
+                <div class="form-hint">
+                    <span class="link" @click=${() => this.onExternalLink('https://openrouter.ai/settings/keys')}>Get OpenRouter key</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="openrouter-model">Response model</label>
+                <input id="openrouter-model" type="text" .value=${this._openRouterModel} ?disabled=${this._connecting}
+                    @input=${event => {
+                        this._openRouterModel = event.target.value;
+                        this._connectionError = '';
+                        cheatingDaddy.storage.updateConfig('openRouterModel', this._openRouterModel.trim());
+                    }} />
+                <div class="form-hint">Choose a vision model to include screenshots. Speech is transcribed with Whisper through OpenRouter.</div>
+            </div>
+            ${this._renderApiSessionControls()}
+        `;
+    }
+
+    _updateCustomApi(field, value) {
+        const next = { ...this._customApi, [field]: value };
+        if (changedProvider(this._customApi.baseUrl, next.baseUrl)) next.apiKey = '';
+        const previousVisionUrl = this._customApi.visionBaseUrl || this._customApi.baseUrl;
+        if (changedProvider(previousVisionUrl, next.visionBaseUrl || next.baseUrl)) next.visionApiKey = '';
+        if (field === 'transcriptionBaseUrl' && this._customApi.transcriptionBaseUrl && this._customApi.transcriptionBaseUrl !== value) {
+            next.transcriptionApiKey = '';
+        }
+        this._customApi = next;
+        this._connectionError = '';
+    }
+
+    _renderCustomApiMode() {
+        const nvidia = isNvidiaApi(this._customApi.baseUrl);
+        return html`
+            <div class="form-group">
+                <label class="form-label" for="custom-url">API base URL</label>
+                <input id="custom-url" type="url" placeholder="http://localhost:1234/v1" .value=${this._customApi.baseUrl}
+                    @input=${e => this._updateCustomApi('baseUrl', e.target.value)} ?disabled=${this._connecting} />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="custom-key">${nvidia ? 'NVIDIA API key' : 'API key'}</label>
+                <input id="custom-key" type="password" autocomplete="off" placeholder=${nvidia ? 'Required' : 'Optional'} .value=${this._customApi.apiKey}
+                    @input=${e => this._updateCustomApi('apiKey', e.target.value)} ?disabled=${this._connecting} />
+                ${nvidia ? html`<div class="form-hint"><button class="mode-link" @click=${() => this.onExternalLink('https://build.nvidia.com/')}>
+                    Get an NVIDIA API key
+                </button></div>` : ''}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="custom-model">Response model ID</label>
+                <input id="custom-model" type="text" placeholder="Model ID from your server" .value=${this._customApi.model}
+                    @input=${e => this._updateCustomApi('model', e.target.value)} ?disabled=${this._connecting} />
+            </div>
+            <details class="config-section">
+                <summary class="config-summary">
+                    <span class="config-summary-text">
+                        <span class="config-summary-title">Analyze Screen</span>
+                        <span class="config-summary-description">${this._customApi.visionModel || 'Use the response model or connect a vision API'}</span>
+                    </span>
+                    ${this._renderConfigChevron()}
+                </summary>
+                <div class="config-content">
+                    <div class="form-group">
+                        <label class="form-label" for="vision-url">Screen analysis API base URL</label>
+                        <input id="vision-url" type="url" placeholder="Use response API" .value=${this._customApi.visionBaseUrl}
+                            @input=${e => this._updateCustomApi('visionBaseUrl', e.target.value)} ?disabled=${this._connecting} />
+                        <div class="form-hint">Use an OpenAI-compatible vision API. For screen analysis alone, fill in only this section.</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vision-key">Screen analysis API key</label>
+                        <input id="vision-key" type="password" autocomplete="off" .value=${this._customApi.visionApiKey}
+                            placeholder=${this._customApi.visionBaseUrl ? 'Optional for keyless providers' : 'Use response API key'}
+                            @input=${e => this._updateCustomApi('visionApiKey', e.target.value)} ?disabled=${this._connecting} />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="custom-vision-model">Screen analysis model ID</label>
+                        <input id="custom-vision-model" type="text" .value=${this._customApi.visionModel}
+                            placeholder=${this._customApi.visionBaseUrl ? 'Required for a separate API' : 'Use response model'}
+                            @input=${e => this._updateCustomApi('visionModel', e.target.value)} ?disabled=${this._connecting} />
+                    </div>
+                </div>
+            </details>
+            <div class="form-group">
+                <label class="form-label" for="custom-transcription">Transcription model ID</label>
+                <input id="custom-transcription" type="text" placeholder="Optional" .value=${this._customApi.transcriptionModel}
+                    @input=${e => this._updateCustomApi('transcriptionModel', e.target.value)} ?disabled=${this._connecting} />
+                <div class="form-hint">For Groq, use whisper-large-v3-turbo. Leave the model blank to turn voice off.</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="transcription-url">Transcription API base URL</label>
+                <input id="transcription-url" type="url" placeholder="https://api.groq.com/openai/v1" .value=${this._customApi.transcriptionBaseUrl}
+                    @change=${e => this._updateCustomApi('transcriptionBaseUrl', e.target.value)} ?disabled=${this._connecting} />
+                <div class="form-hint">Leave blank to use the response API and its key for transcription.</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="transcription-key">Transcription API key</label>
+                <input id="transcription-key" type="password" placeholder="Paste your Groq or other transcription key"
+                    .value=${this._customApi.transcriptionApiKey} ?disabled=${this._connecting}
+                    @input=${e => this._updateCustomApi('transcriptionApiKey', e.target.value)} />
+            </div>
+            ${this._renderApiSessionControls()}
+        `;
+    }
+
+    _renderApiSessionControls() {
+        const custom = this._mode === 'custom-api';
+        return html`
+            ${this._connectionError ? html`<div class="config-note" role="alert">${this._connectionError}</div>` : ''}
+            ${this._renderStartButton()} ${this._renderDivider()}
+            <div class="mode-links">
+                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode('byok')}>Use Gemini or Groq</button>
+                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode(custom ? 'openrouter' : 'custom-api')}>
+                    ${custom ? 'Use OpenRouter' : 'Use custom API'}
+                </button>
+                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode('local')}>Use local AI</button>
             </div>
         `;
     }
@@ -1312,6 +1494,8 @@ export class MainView extends LitElement {
 
             <div class="mode-links">
                 <button class="mode-link" @click=${() => this._saveMode('byok')}>Use own API keys</button>
+                <button class="mode-link" @click=${() => this._saveMode('openrouter')}>Use OpenRouter</button>
+                <button class="mode-link" @click=${() => this._saveMode('custom-api')}>Use custom API</button>
             </div>
         `;
     }
@@ -1319,6 +1503,7 @@ export class MainView extends LitElement {
     // ── Main render ──
 
     render() {
+        const modeLabel = { openrouter: 'OpenRouter', 'custom-api': 'Custom API', byok: 'BYOK' }[this._mode];
         const helpIcon = html`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
             <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
                 <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0m9 5v.01" />
@@ -1335,16 +1520,18 @@ export class MainView extends LitElement {
                     this._mode === 'local'
                         ? html`
                               <div class="title-row">
-                                  <div class="page-title">Cheating Daddy <span class="mode-suffix">Local AI</span></div>
+                                  <div class="page-title">NeuroCue AI <span class="mode-suffix">Local AI</span></div>
                                   <button class="help-btn" @click=${this._openLocalHelp} aria-label="Open Local AI help">${helpIcon}</button>
                               </div>
                           `
-                        : html` <div class="page-title">${html`Cheating Daddy <span class="mode-suffix">BYOK</span>`}</div> `
+                        : html`<div class="page-title">NeuroCue AI <span class="mode-suffix">${modeLabel}</span></div>`
                 }
-                <div class="page-subtitle">${this._mode === 'byok' ? 'Bring your own API keys' : 'Run models locally on your machine'}</div>
+                <div class="page-subtitle">${this._mode === 'custom-api' ? 'Connect an OpenAI-compatible server' : this._mode === 'local' ? 'Run models locally on your machine' : 'Bring your own API keys'}</div>
 
                 <!-- Cloud mode render branch intentionally disabled. -->
                 ${this._mode === 'byok' ? this._renderByokMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
+                ${this._mode === 'openrouter' ? this._renderOpenRouterMode() : ''}
+                ${this._mode === 'custom-api' ? this._renderCustomApiMode() : ''}
             </div>
             ${this._mode === 'local' && this._showLocalHelp ? this._renderLocalHelp(closeIcon) : ''}
         `;
@@ -1363,7 +1550,7 @@ export class MainView extends LitElement {
                         <div class="help-section">
                             <div class="help-section-title">Native local AI</div>
                             <div class="help-section-text">
-                                Cheating Daddy runs llama.cpp and whisper.cpp directly. Everything stays on your computer — no external AI service or
+                                NeuroCue AI runs llama.cpp and whisper.cpp directly. Everything stays on your computer — no external AI service or
                                 Ollama installation is required.
                             </div>
                         </div>
@@ -1372,7 +1559,7 @@ export class MainView extends LitElement {
                             <div class="help-section-title">Automatic setup</div>
                             <div class="help-section-text">
                                 The correct native runners, selected Whisper model, and language model are downloaded and checksum-verified on first
-                                use. They are stored in the Cheating Daddy config directory.
+                                use. They are stored in the app's config directory.
                             </div>
                         </div>
 

@@ -58,10 +58,6 @@ export class CheatingDaddyApp extends LitElement {
             -webkit-app-region: drag;
         }
 
-        .top-drag-bar.hidden {
-            display: none;
-        }
-
         .traffic-lights {
             display: flex;
             align-items: center;
@@ -109,15 +105,6 @@ export class CheatingDaddyApp extends LitElement {
                 width var(--transition),
                 min-width var(--transition),
                 opacity var(--transition);
-        }
-
-        .sidebar.hidden {
-            width: 0;
-            min-width: 0;
-            padding: 0;
-            overflow: hidden;
-            border-right: none;
-            opacity: 0;
         }
 
         .sidebar-brand {
@@ -250,81 +237,8 @@ export class CheatingDaddyApp extends LitElement {
             background: var(--bg-app);
         }
 
-        /* Live mode top bar */
-        .live-bar {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 var(--space-md);
-            background: var(--bg-surface);
-            border-bottom: 1px solid var(--border);
-            height: 36px;
-            -webkit-app-region: drag;
-        }
-
-        .live-bar-left {
-            display: flex;
-            align-items: center;
-            -webkit-app-region: no-drag;
-            z-index: 1;
-        }
-
-        .live-bar-back {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-muted);
-            cursor: pointer;
-            background: none;
-            border: none;
-            padding: var(--space-xs);
-            border-radius: var(--radius-sm);
-            transition: color var(--transition);
-        }
-
-        .live-bar-back:hover {
-            color: var(--text-primary);
-        }
-
-        .live-bar-back svg {
-            width: 14px;
-            height: 14px;
-        }
-
-        .live-bar-center {
-            position: absolute;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            font-weight: var(--font-weight-medium);
-            white-space: nowrap;
-            pointer-events: none;
-        }
-
-        .live-bar-right {
-            display: flex;
-            align-items: center;
-            gap: var(--space-md);
-            -webkit-app-region: no-drag;
-            z-index: 1;
-        }
-
-        .live-bar-text {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            font-family: var(--font-mono);
-            white-space: nowrap;
-        }
-
-        .live-bar-text.clickable {
-            cursor: pointer;
-            transition: color var(--transition);
-        }
-
-        .live-bar-text.clickable:hover {
-            color: var(--text-primary);
+        :host([live]) {
+            background: transparent;
         }
 
         /* Content inner */
@@ -332,12 +246,6 @@ export class CheatingDaddyApp extends LitElement {
             flex: 1;
             overflow-y: auto;
             overflow-x: hidden;
-        }
-
-        .content-inner.live {
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
         }
 
         /* Onboarding fills everything */
@@ -383,7 +291,6 @@ export class CheatingDaddyApp extends LitElement {
         _viewInstances: { type: Object, state: true },
         _isClickThrough: { state: true },
         _awaitingNewResponse: { state: true },
-        shouldAnimateResponse: { type: Boolean },
         _storageLoaded: { state: true },
         _updateAvailable: { state: true },
         _whisperDownloading: { state: true },
@@ -407,8 +314,6 @@ export class CheatingDaddyApp extends LitElement {
         this._viewInstances = new Map();
         this._isClickThrough = false;
         this._awaitingNewResponse = false;
-        this._currentResponseIsComplete = true;
-        this.shouldAnimateResponse = false;
         this._storageLoaded = false;
         this._timerInterval = null;
         this._updateAvailable = false;
@@ -425,7 +330,7 @@ export class CheatingDaddyApp extends LitElement {
             this._localVersion = await cheatingDaddy.getVersion();
             this.requestUpdate();
 
-            const res = await fetch('https://raw.githubusercontent.com/sohzm/cheating-daddy/refs/heads/master/package.json');
+            const res = await fetch('https://raw.githubusercontent.com/shivam-srm/NeuroCue-AI-/refs/heads/main/package.json');
             if (!res.ok) return;
             const remote = await res.json();
             const remoteVersion = remote.version;
@@ -530,15 +435,12 @@ export class CheatingDaddyApp extends LitElement {
 
     setStatus(text) {
         this.statusText = text;
-        if (text.includes('Ready') || text.includes('Listening') || text.includes('Error')) {
-            this._currentResponseIsComplete = true;
-        }
     }
 
     addNewResponse(response) {
         const wasOnLatest = this.currentResponseIndex === this.responses.length - 1;
         this.responses = [...this.responses, response];
-        if (wasOnLatest || this.currentResponseIndex === -1) {
+        if (wasOnLatest || this.currentResponseIndex === -1 || this._awaitingNewResponse) {
             this.currentResponseIndex = this.responses.length - 1;
         }
         this._awaitingNewResponse = false;
@@ -599,6 +501,10 @@ export class CheatingDaddyApp extends LitElement {
         const prefs = await cheatingDaddy.storage.getPreferences();
         const providerMode = prefs.providerMode === 'cloud' ? 'byok' : prefs.providerMode || 'byok';
 
+        let audioEnabled = true;
+        this.screenOnly = false;
+        this.statusText = '';
+        this._awaitingNewResponse = false;
         if (providerMode === 'cloud') {
             const creds = await cheatingDaddy.storage.getCredentials();
             if (!creds.cloudToken || creds.cloudToken.trim() === '') {
@@ -617,6 +523,11 @@ export class CheatingDaddyApp extends LitElement {
                 }
                 return;
             }
+        } else if (providerMode === 'openrouter' || providerMode === 'custom-api') {
+            const result = providerMode === 'custom-api' ? await cheatingDaddy.initializeCustomApi() : await cheatingDaddy.initializeOpenRouter();
+            if (!result.success) return result.error;
+            audioEnabled = result.audioEnabled;
+            this.screenOnly = result.screenOnly;
         } else if (providerMode === 'local') {
             const success = await cheatingDaddy.initializeLocal(this.selectedProfile);
             if (!success) {
@@ -639,7 +550,10 @@ export class CheatingDaddyApp extends LitElement {
             await cheatingDaddy.initializeGemini(this.selectedProfile, this.selectedLanguage);
         }
 
-        cheatingDaddy.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality);
+        this.isRecording = audioEnabled;
+        this.sessionFontSize = Number(prefs.fontSize) || 15;
+        this.sessionOpacity = prefs.backgroundTransparency ?? 0.8;
+        cheatingDaddy.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality, audioEnabled);
         this.responses = [];
         this.currentResponseIndex = -1;
         this.startTime = Date.now();
@@ -655,7 +569,7 @@ export class CheatingDaddyApp extends LitElement {
     async handleAPIKeyHelp() {
         if (window.require) {
             const { ipcRenderer } = window.require('electron');
-            await ipcRenderer.invoke('open-external', 'https://cheatingdaddy.com/help/api-key');
+            await ipcRenderer.invoke('open-external', 'https://aistudio.google.com/apikey');
         }
     }
 
@@ -702,10 +616,12 @@ export class CheatingDaddyApp extends LitElement {
     }
 
     async handleSendText(message) {
+        this._awaitingNewResponse = true;
         const result = await window.cheatingDaddy.sendTextMessage(message);
         if (!result.success) {
+            this._awaitingNewResponse = false;
             this.setStatus('Error sending message: ' + result.error);
-        } else {
+        } else if (!result.text) {
             this.setStatus('Message sent...');
             this._awaitingNewResponse = true;
         }
@@ -713,7 +629,6 @@ export class CheatingDaddyApp extends LitElement {
 
     handleResponseIndexChanged(e) {
         this.currentResponseIndex = e.detail.index;
-        this.shouldAnimateResponse = false;
         this.requestUpdate();
     }
 
@@ -726,6 +641,8 @@ export class CheatingDaddyApp extends LitElement {
 
         if (changedProperties.has('currentView') && window.require) {
             const { ipcRenderer } = window.require('electron');
+            this.toggleAttribute('live', this._isLiveMode());
+            document.body.style.background = this._isLiveMode() ? 'transparent' : '';
             ipcRenderer.send('view-changed', this.currentView);
         }
     }
@@ -794,17 +711,23 @@ export class CheatingDaddyApp extends LitElement {
             case 'assistant':
                 return html`
                     <assistant-view
+                        .screenOnly=${this.screenOnly}
+                        .audioEnabled=${this.isRecording}
+                        .elapsed=${this.getElapsedTime()}
+                        .status=${this.statusText}
+                        .clickThrough=${this._isClickThrough}
+                        .initialFontSize=${this.sessionFontSize}
+                        .initialOpacity=${this.sessionOpacity}
+                        .onStop=${() => this.handleClose()}
+                        .onHide=${() => this.handleHideToggle()}
+                        .onClear=${() => {
+                            this.responses = [];
+                            this.currentResponseIndex = -1;
+                        }}
                         .responses=${this.responses}
                         .currentResponseIndex=${this.currentResponseIndex}
-                        .selectedProfile=${this.selectedProfile}
                         .onSendText=${msg => this.handleSendText(msg)}
-                        .shouldAnimateResponse=${this.shouldAnimateResponse}
                         @response-index-changed=${this.handleResponseIndexChanged}
-                        @response-animation-complete=${() => {
-                            this.shouldAnimateResponse = false;
-                            this._currentResponseIsComplete = true;
-                            this.requestUpdate();
-                        }}
                     ></assistant-view>
                 `;
 
@@ -888,9 +811,9 @@ export class CheatingDaddyApp extends LitElement {
         ];
 
         return html`
-            <div class="sidebar ${this._isLiveMode() ? 'hidden' : ''}">
+            <div class="sidebar">
                 <div class="sidebar-brand">
-                    <h1>Cheating Daddy</h1>
+                    <h1>NeuroCue AI</h1>
                 </div>
                 <nav class="sidebar-nav">
                     ${items.map(
@@ -909,7 +832,7 @@ export class CheatingDaddyApp extends LitElement {
                     ${
                         this._updateAvailable
                             ? html`
-                                  <button class="update-btn" @click=${() => this.handleExternalLinkClick('https://cheatingdaddy.com/download')}>
+                                  <button class="update-btn" @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/NeuroCue-AI-/releases')}>
                                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                                           <path
                                               fill="none"
@@ -930,53 +853,17 @@ export class CheatingDaddyApp extends LitElement {
         `;
     }
 
-    renderLiveBar() {
-        if (!this._isLiveMode()) return '';
-
-        const profileLabels = {
-            interview: 'Interview',
-            sales: 'Sales Call',
-            meeting: 'Meeting',
-            presentation: 'Presentation',
-            negotiation: 'Negotiation',
-            exam: 'Exam',
-        };
-
-        return html`
-            <div class="live-bar">
-                <div class="live-bar-left">
-                    <button class="live-bar-back" @click=${() => this.handleClose()} title="End session">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                            <path
-                                fill-rule="evenodd"
-                                d="M12.79 5.23a.75.75 0 0 1-.02 1.06L8.832 10l3.938 3.71a.75.75 0 1 1-1.04 1.08l-4.5-4.25a.75.75 0 0 1 0-1.08l4.5-4.25a.75.75 0 0 1 1.06.02Z"
-                                clip-rule="evenodd"
-                            />
-                        </svg>
-                    </button>
-                </div>
-                <div class="live-bar-center">${profileLabels[this.selectedProfile] || 'Session'}</div>
-                <div class="live-bar-right">
-                    ${this.statusText ? html`<span class="live-bar-text">${this.statusText}</span>` : ''}
-                    <span class="live-bar-text">${this.getElapsedTime()}</span>
-                    ${this._isClickThrough ? html`<span class="live-bar-text">[click through]</span>` : ''}
-                    <span class="live-bar-text clickable" @click=${() => this.handleHideToggle()}>[hide]</span>
-                </div>
-            </div>
-        `;
-    }
-
     render() {
         // Onboarding is fullscreen, no sidebar
         if (this.currentView === 'onboarding') {
             return html` <div class="fullscreen">${this.renderCurrentView()}</div> `;
         }
 
-        const isLive = this._isLiveMode();
+        if (this._isLiveMode()) return this.renderCurrentView();
 
         return html`
             <div class="app-shell">
-                <div class="top-drag-bar ${isLive ? 'hidden' : ''}">
+                <div class="top-drag-bar">
                     <div class="traffic-lights">
                         <button class="traffic-light close" @click=${() => this.handleClose()} title="Close"></button>
                         <button class="traffic-light minimize" @click=${() => this._handleMinimize()} title="Minimize"></button>
@@ -986,8 +873,7 @@ export class CheatingDaddyApp extends LitElement {
                 </div>
                 ${this.renderSidebar()}
                 <div class="content">
-                    ${isLive ? this.renderLiveBar() : ''}
-                    <div class="content-inner ${isLive ? 'live' : ''}">${this.renderCurrentView()}</div>
+                    <div class="content-inner">${this.renderCurrentView()}</div>
                 </div>
             </div>
         `;

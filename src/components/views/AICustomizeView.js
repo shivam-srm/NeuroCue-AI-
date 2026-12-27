@@ -71,6 +71,7 @@ export class AICustomizeView extends LitElement {
     _getProfileName(profile) {
         const names = {
             interview: 'Job Interview',
+            'fullstack-ai': 'Full-stack & AI Engineer',
             sales: 'Sales Call',
             meeting: 'Business Meeting',
             presentation: 'Presentation',
@@ -83,6 +84,7 @@ export class AICustomizeView extends LitElement {
     render() {
         const profiles = [
             { value: 'interview', label: 'Job Interview' },
+            { value: 'fullstack-ai', label: 'Full-stack & AI Engineer' },
             { value: 'sales', label: 'Sales Call' },
             { value: 'meeting', label: 'Business Meeting' },
             { value: 'presentation', label: 'Presentation' },
@@ -102,14 +104,16 @@ export class AICustomizeView extends LitElement {
                             <div class="form-group">
                                 <label class="form-label">Profile</label>
                                 <select class="control" .value=${this.selectedProfile} @change=${this._handleProfileChange}>
-                                    ${profiles.map(profile => html`<option value=${profile.value}>${profile.label}</option>`)}
+                                    ${profiles.map(profile => html`<option value=${profile.value} ?selected=${this.selectedProfile === profile.value}>${profile.label}</option>`)}
                                 </select>
                             </div>
                             <div class="form-group vertical">
                                 <label class="form-label">Custom Instructions</label>
                                 <textarea
                                     class="control"
-                                    placeholder="Resume details, role requirements, constraints..."
+                                    placeholder=${this.selectedProfile === 'fullstack-ai'
+                                        ? 'Your stack, a project you built, your contribution, target role and preferred programming language...'
+                                        : 'Resume details, role requirements, constraints...'}
                                     .value=${this._context}
                                     @input=${e => this._saveContext(e.target.value)}
                                 ></textarea>
