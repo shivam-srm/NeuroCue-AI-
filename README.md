@@ -8,7 +8,7 @@ NeuroCue AI is an open-source desktop assistant for live conversations and study
 
 - **Multiple AI providers:** Gemini/Groq, OpenRouter, custom OpenAI-compatible endpoints, or local models.
 - **Audio and screen context:** capture conversation audio and optionally provide screenshots to a model that supports images.
-- **Local AI option:** run local language and transcription models through bundled native runners. Model files and runners are downloaded on first use.
+- **Local AI option:** run local language and transcription models through native runners that NeuroCue AI downloads on first use.
 - **Conversation profiles and custom context:** tailor the assistant for the task and add notes that should inform its responses.
 - **Desktop overlay and shortcuts:** view streaming suggestions, move or hide the window, and send a manual prompt.
 - **Conversation history:** review and manage saved session history from the app.
