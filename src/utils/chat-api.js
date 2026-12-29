@@ -5,6 +5,8 @@ const screenReader = require('./windows-ocr');
 const { setTimeout: delay } = require('node:timers/promises');
 
 const NVIDIA_HOST = 'integrate.api.nvidia.com';
+const LIGHTNING = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const QWEN = 'qwen/qwen4-35b-a3b';
 
 function normalizeModelId(baseUrl, model) {
     const id = model.trim();
@@ -29,11 +31,12 @@ function nvidiaError(status, keyField) {
 }
 
 // Capture supplies 100 ms frames of mono 24 kHz PCM. Keep each source independent.
-function createSpeechBuffer(onSpeech, startThreshold) {
+function createSpeechBuffer(onSpeech, startThreshold, silenceLimit) {
     let frames = [];
     let leadIn = [];
     let silentFrames = 0;
     let voicedFrames = 0;
+    let lastVoiceAt;
     return frame => {
         if (frame.length !== 4800) return;
         const threshold = frames.length ? startThreshold / 2 : startThreshold;
@@ -44,6 +47,7 @@ function createSpeechBuffer(onSpeech, startThreshold) {
             }
             silentFrames = 0;
             voicedFrames++;
+            lastVoiceAt = performance.now();
         } else {
             if (!frames.length) {
                 leadIn.push(frame);
@@ -53,11 +57,11 @@ function createSpeechBuffer(onSpeech, startThreshold) {
             silentFrames++;
         }
         frames.push(frame);
-        if (silentFrames >= 6 || frames.length >= 300) {
+        if (silentFrames >= silenceLimit || frames.length >= 300) {
             const speech = frames.slice(0, frames.length - silentFrames);
             frames = [];
             silentFrames = 0;
-            if (voicedFrames >= 2) onSpeech(Buffer.concat(speech));
+            if (voicedFrames >= 2) onSpeech(Buffer.concat(speech), lastVoiceAt);
             voicedFrames = 0;
         }
     };
@@ -85,6 +89,7 @@ function createChatApiSession({
     let nextTurn = 0;
     let latestQuestion = 0;
     let activeAnswer;
+    let preferredModel = model;
 
     function prioritize(id) {
         if (id <= latestQuestion) return;
@@ -93,7 +98,8 @@ function createChatApiSession({
     }
 
     async function request(path, body, endpoint = { baseUrl, apiKey }, turnSignal = controller.signal) {
-        const signal = AbortSignal.any([controller.signal, turnSignal, AbortSignal.timeout(body ? 120000 : 15000)]);
+        const timeout = path === 'audio/transcriptions' ? 12000 : body ? 120000 : 15000;
+        const signal = AbortSignal.any([controller.signal, turnSignal, AbortSignal.timeout(timeout)]);
         const url = new URL(endpoint.baseUrl);
         url.pathname += path;
         const headers = {};
@@ -147,12 +153,30 @@ function createChatApiSession({
         return pending;
     }
 
-    async function answer(prompt, image, spoken, id) {
+    async function answer(prompt, image, spoken, id, lastVoiceAt) {
         if (!image && id < latestQuestion) return { success: true, superseded: true };
-        const turn = { id, image, controller: new AbortController(), question: prompt, partial: '' };
+        const turn = { id, image, lastVoiceAt, controller: new AbortController(), question: prompt, partial: '' };
         activeAnswer = turn;
         try {
-            return await generateAnswer(prompt, image, spoken, turn);
+            const fastChat = !image && new URL(baseUrl).hostname === NVIDIA_HOST && [QWEN, LIGHTNING].includes(model);
+            if (!fastChat) return await generateAnswer(prompt, image, spoken, turn);
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const attemptController = new AbortController();
+                turn.attemptSignal = attemptController.signal;
+                const timer = setTimeout(() => attemptController.abort(), attempt ? 9000 : 3500);
+                turn.clearDeadline = () => clearTimeout(timer);
+                try {
+                    return await generateAnswer(prompt, image, spoken, turn);
+                } catch (error) {
+                    if (controller.signal.aborted || turn.controller.signal.aborted || turn.partial) throw error;
+                    if (!attemptController.signal.aborted && ![502, 503, 504].includes(error.status)) throw error;
+                    if (attempt) throw new Error('NVIDIA did not return an answer in time. Please retry.');
+                    preferredModel = LIGHTNING;
+                    sendToRenderer('update-status', 'NVIDIA is slow. Retrying with Lightning…');
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
         } catch (error) {
             if (!turn.controller.signal.aborted) throw error;
             if (!image && !controller.signal.aborted && (turn.partial || !spoken || isInterviewQuestion(prompt))) {
@@ -176,7 +200,7 @@ If the speaker has started a question or introduced a constraint but paused befo
 If there is a new interview question, an instruction such as "design a cache", or a follow-up like "why?", use the interview response format above. The transcript is already displayed as the question. Resolve references from earlier turns without inventing requirements. Do not add a follow-up question of your own.` : systemPrompt;
         const input = detectQuestion ? [...pendingSpeech, prompt].join('\n') : prompt;
         const question = prompt;
-        const responseModel = image ? visionModel : model;
+        const responseModel = image ? visionModel : preferredModel;
         sendToRenderer('update-status', image ? 'Analyzing image...' : 'Generating response...');
         const content = image
             ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }]
@@ -185,11 +209,11 @@ If there is a new interview question, an instruction such as "design a cache", o
         // A separate image provider only needs the screenshot and formatting instructions.
         const endpoint = image ? visionEndpoint : undefined;
         const isNvidia = new URL(endpoint?.baseUrl || baseUrl).hostname === NVIDIA_HOST;
-        const directAnswer = isNvidia && ['nvidia/nemotron-3-ultra-550b-a55b', 'qwen/qwen4-35b-a3b'].includes(responseModel);
+        const directAnswer = isNvidia && ['nvidia/nemotron-3-ultra-550b-a55b', QWEN, LIGHTNING].includes(responseModel);
         const messages = endpoint
             ? [{ role: 'system', content: interviewMode ? getInterviewInstructions() : 'Answer the visible question in English.' }]
             : [{ role: 'system', content: instructions }, ...history];
-        const signal = AbortSignal.any([controller.signal, turn.controller.signal]);
+        const signal = AbortSignal.any([controller.signal, turn.controller.signal, turn.attemptSignal || controller.signal]);
         function complete(userContent) {
             return request('chat/completions', {
                 ...(directAnswer ? { chat_template_kwargs: { enable_thinking: false } } : {}),
@@ -205,7 +229,7 @@ If there is a new interview question, an instruction such as "design a cache", o
             response = await complete(content);
         } catch (error) {
             // Only retry before any tokens arrive. Keep both attempts on the selected endpoint.
-            if (!isNvidia || error.status !== 503) throw error;
+            if (!isNvidia || error.status !== 503 || turn.attemptSignal) throw error;
             signal.throwIfAborted();
             if (image) {
                 sendToRenderer('update-status', 'Reading screen text with Windows OCR…');
@@ -226,13 +250,19 @@ ${text}`);
         let first = true;
         let displayedAnswer = '';
         function display(partial, final = false) {
+            signal.throwIfAborted();
+            if (first && !partial.trim()) return;
             controller.signal.throwIfAborted();
             turn.controller.signal.throwIfAborted();
             if (detectQuestion && first && !final && ['<NO_QUESTION>', '<INCOMPLETE>'].some(marker => marker.startsWith(partial.trim()))) return;
             let payload = partial;
             if (interviewMode && !image) payload = { question, answer: partial };
             if (screenTextOnly) payload = { screenTextOnly, answer: partial };
-            if (first) console.info('[Chat API] Request to first visible answer (ms):', Math.round(performance.now() - started));
+            if (first) {
+                turn.clearDeadline?.();
+                console.info('[Chat API] Request to first visible answer (ms):', Math.round(performance.now() - started));
+            }
+            if (first && spoken) console.info('[Chat API] Last voiced frame to first answer (ms):', Math.round(performance.now() - turn.lastVoiceAt));
             displayedAnswer = partial;
             turn.question = question;
             turn.partial = partial;
@@ -289,7 +319,7 @@ ${text}`);
         return text;
     }
 
-    function onSpeech(pcm) {
+    function onSpeech(pcm, lastVoiceAt) {
         // Reserve an answer slot before starting transcription. Transcribe clips in order,
         // while the previous answer is streaming, without starting work for dropped clips.
         if (queued >= 5) {
@@ -306,14 +336,15 @@ ${text}`);
             sendToRenderer('update-status', 'Transcribing...');
             const text = await transcript;
             controller.signal.throwIfAborted();
-            if (text?.trim()) return answer(text.trim(), undefined, true, id);
+            if (text?.trim()) return answer(text.trim(), undefined, true, id, lastVoiceAt);
             sendToRenderer('update-status', transcriptionModel ? 'Listening...' : 'Ready');
             return { success: true };
         });
     }
 
-    let systemAudio = createSpeechBuffer(onSpeech, 0.004);
-    let micAudio = createSpeechBuffer(onSpeech, 0.012);
+    const silenceLimit = interviewMode ? 3 : 6;
+    let systemAudio = createSpeechBuffer(onSpeech, 0.004, silenceLimit);
+    let micAudio = createSpeechBuffer(onSpeech, 0.012, silenceLimit);
 
     return {
         screenOnly,
@@ -335,8 +366,8 @@ ${text}`);
             return enqueue(() => answer(prompt, data, false, id));
         },
         discardPartialSpeech() {
-            systemAudio = createSpeechBuffer(onSpeech, 0.004);
-            micAudio = createSpeechBuffer(onSpeech, 0.012);
+            systemAudio = createSpeechBuffer(onSpeech, 0.004, silenceLimit);
+            micAudio = createSpeechBuffer(onSpeech, 0.012, silenceLimit);
             pendingSpeech = [];
         },
         systemAudio: frame => { if (transcriptionModel) systemAudio(frame); },

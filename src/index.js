@@ -16,7 +16,7 @@ function createMainWindow() {
 }
 
 app.whenReady().then(async () => {
-    // Initialize storage (checks version, resets if needed)
+    // Initialize storage (preserve existing settings and history)
     storage.initializeStorage();
 
     // Trigger screen recording permission prompt on macOS if not already granted
@@ -62,8 +62,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-config', async (event, config) => {
         try {
-            storage.setConfig(config);
-            return { success: true };
+            return { success: storage.setConfig(config) };
         } catch (error) {
             console.error('Error setting config:', error);
             return { success: false, error: error.message };
@@ -72,8 +71,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:update-config', async (event, key, value) => {
         try {
-            storage.updateConfig(key, value);
-            return { success: true };
+            return { success: storage.updateConfig(key, value) };
         } catch (error) {
             console.error('Error updating config:', error);
             return { success: false, error: error.message };
@@ -110,8 +108,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-api-key', async (event, apiKey) => {
         try {
-            storage.setApiKey(apiKey);
-            return { success: true };
+            return { success: storage.setApiKey(apiKey) };
         } catch (error) {
             console.error('Error setting API key:', error);
             return { success: false, error: error.message };
@@ -129,8 +126,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-groq-api-key', async (event, groqApiKey) => {
         try {
-            storage.setGroqApiKey(groqApiKey);
-            return { success: true };
+            return { success: storage.setGroqApiKey(groqApiKey) };
         } catch (error) {
             console.error('Error setting Groq API key:', error);
             return { success: false, error: error.message };
@@ -149,8 +145,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-preferences', async (event, preferences) => {
         try {
-            storage.setPreferences(preferences);
-            return { success: true };
+            return { success: storage.setPreferences(preferences) };
         } catch (error) {
             console.error('Error setting preferences:', error);
             return { success: false, error: error.message };
@@ -159,8 +154,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:update-preference', async (event, key, value) => {
         try {
-            storage.updatePreference(key, value);
-            return { success: true };
+            return { success: storage.updatePreference(key, value) };
         } catch (error) {
             console.error('Error updating preference:', error);
             return { success: false, error: error.message };
@@ -179,8 +173,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:set-keybinds', async (event, keybinds) => {
         try {
-            storage.setKeybinds(keybinds);
-            return { success: true };
+            return { success: storage.setKeybinds(keybinds) };
         } catch (error) {
             console.error('Error setting keybinds:', error);
             return { success: false, error: error.message };
@@ -208,8 +201,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:save-session', async (event, sessionId, data) => {
         try {
-            storage.saveSession(sessionId, data);
-            return { success: true };
+            return { success: storage.saveSession(sessionId, data) };
         } catch (error) {
             console.error('Error saving session:', error);
             return { success: false, error: error.message };
@@ -218,8 +210,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:delete-session', async (event, sessionId) => {
         try {
-            storage.deleteSession(sessionId);
-            return { success: true };
+            return { success: storage.deleteSession(sessionId) };
         } catch (error) {
             console.error('Error deleting session:', error);
             return { success: false, error: error.message };
@@ -228,8 +219,7 @@ function setupStorageIpcHandlers() {
 
     ipcMain.handle('storage:delete-all-sessions', async () => {
         try {
-            storage.deleteAllSessions();
-            return { success: true };
+            return { success: storage.deleteAllSessions() };
         } catch (error) {
             console.error('Error deleting all sessions:', error);
             return { success: false, error: error.message };
@@ -249,8 +239,7 @@ function setupStorageIpcHandlers() {
     // ============ CLEAR ALL ============
     ipcMain.handle('storage:clear-all', async () => {
         try {
-            storage.clearAllData();
-            return { success: true };
+            return { success: storage.clearAllData() };
         } catch (error) {
             console.error('Error clearing all data:', error);
             return { success: false, error: error.message };
@@ -276,7 +265,9 @@ function setupGeneralIpcHandlers() {
 
     ipcMain.handle('open-external', async (event, url) => {
         try {
-            await shell.openExternal(url);
+            const target = new URL(url);
+            if (target.protocol !== 'https:') throw new Error('Expected an HTTPS link.');
+            await shell.openExternal(target.href);
             return { success: true };
         } catch (error) {
             console.error('Error opening external URL:', error);
@@ -285,7 +276,7 @@ function setupGeneralIpcHandlers() {
     });
 
     ipcMain.on('update-keybinds', (event, newKeybinds) => {
-        if (mainWindow) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
             // Also save to storage
             storage.setKeybinds(newKeybinds);
             updateGlobalShortcuts(newKeybinds, mainWindow, sendToRenderer, geminiSessionRef);

@@ -26,20 +26,21 @@ function createWindow(sendToRenderer, geminiSessionRef) {
             nodeIntegration: true,
             contextIsolation: false, // TODO: change to true
             backgroundThrottling: false,
-            enableBlinkFeatures: 'GetDisplayMedia',
             webSecurity: true,
             allowRunningInsecureContent: false,
         },
         backgroundColor: '#00000000',
     });
 
+    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    mainWindow.webContents.on('will-navigate', event => event.preventDefault());
     session.defaultSession.setDisplayMediaRequestHandler(
         (request, callback) => {
-            desktopCapturer.getSources({ types: ['screen'] }).then(sources => {
-                callback({ video: sources[0], audio: 'loopback' });
-            });
-        },
-        { useSystemPicker: true }
+            desktopCapturer.getSources({ types: ['screen'] }).then(
+                sources => callback(sources.length ? { video: sources[0], ...(request.audioRequested ? { audio: 'loopback' } : {}) } : {}),
+                () => callback({})
+            );
+        }
     );
 
     mainWindow.setContentProtection(true);
@@ -72,6 +73,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
     // After window is created, initialize keybinds
     mainWindow.webContents.once('dom-ready', () => {
         setTimeout(() => {
+            if (mainWindow.isDestroyed()) return;
             const defaultKeybinds = getDefaultKeybinds();
             let keybinds = defaultKeybinds;
 
@@ -295,14 +297,15 @@ function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessi
 
 function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
     let setupBounds;
-    ipcMain.on('live-panel-height', (event, height) => {
+    function resizePanel(event, height) {
         if (!setupBounds || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || !Number.isFinite(height)) return;
         const bounds = mainWindow.getBounds();
         const area = screen.getDisplayMatching(bounds).workArea;
         const nextHeight = Math.max(56, Math.min(Math.ceil(height), area.height - 32));
         const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - nextHeight));
         if (bounds.height !== nextHeight || bounds.y !== y) mainWindow.setBounds({ ...bounds, height: nextHeight, y });
-    });
+    }
+    ipcMain.on('live-panel-height', resizePanel);
 
     ipcMain.handle('list-analysis-windows', async event => {
         if (mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return [];
@@ -311,7 +314,7 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         return sources.filter(source => source.id !== ownId && source.name).map(({ id, name }) => ({ id, name }));
     });
 
-    ipcMain.on('view-changed', (event, view) => {
+    function changeView(event, view) {
         if (!mainWindow.isDestroyed()) {
             const isLiveMode = view === 'assistant';
             if (isLiveMode && !setupBounds) {
@@ -336,7 +339,8 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
                 mainWindow.setIgnoreMouseEvents(false);
             }
         }
-    });
+    }
+    ipcMain.on('view-changed', changeView);
 
     ipcMain.handle('window-minimize', () => {
         if (!mainWindow.isDestroyed()) {
@@ -344,10 +348,12 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         }
     });
 
-    ipcMain.on('update-keybinds', (event, newKeybinds) => {
-        if (!mainWindow.isDestroyed()) {
-            updateGlobalShortcuts(newKeybinds, mainWindow, sendToRenderer, geminiSessionRef);
-        }
+    mainWindow.once('closed', () => {
+        globalShortcut.unregisterAll();
+        mouseEventsIgnored = false;
+        for (const channel of ['list-analysis-windows', 'window-minimize', 'toggle-window-visibility']) ipcMain.removeHandler(channel);
+        ipcMain.removeListener('live-panel-height', resizePanel);
+        ipcMain.removeListener('view-changed', changeView);
     });
 
     ipcMain.handle('toggle-window-visibility', async event => {

@@ -325,3 +325,35 @@ test('Groq transcribes the next question while the NVIDIA answer is pending', { 
     assert.equal(chats[1].messages.at(-2).content, 'Detailed answer');
     assert.equal(chats[1].messages.at(-1).content, 'Follow-up');
 });
+
+test('a stalled NVIDIA stream switches to direct Lightning and finishes at DONE without waiting for disconnect', { timeout: 7000 }, async t => {
+    const calls = [];
+    const saved = [];
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        const body = JSON.parse(options.body);
+        calls.push(body.model);
+        if (calls.length === 1) {
+            return new Response(new ReadableStream({
+                start(controller) {
+                    controller.enqueue(Buffer.from('data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}\n\n'));
+                    options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true });
+                },
+            }));
+        }
+        assert.equal(body.chat_template_kwargs.enable_thinking, false);
+        return new Response(new ReadableStream({
+            start(controller) {
+                controller.enqueue(Buffer.from('data: {"choices":[{"delta":{"content":"Recovered"}}]}\n\ndata: [DONE]\n\n'));
+            },
+        }));
+    });
+    const chat = createCustomApiSession({
+        connection: { baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'qwen/qwen4-35b-a3b' },
+        systemPrompt: 'Test', sendToRenderer() {}, saveConversationTurn: (...turn) => saved.push(turn),
+    });
+    t.after(() => chat.close());
+    assert.equal((await chat.sendText('First')).text, 'Recovered');
+    assert.equal((await chat.sendText('Second')).text, 'Recovered');
+    assert.deepEqual(calls, ['qwen/qwen4-35b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b']);
+    assert.deepEqual(saved, [['First', 'Recovered'], ['Second', 'Recovered']]);
+});

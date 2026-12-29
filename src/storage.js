@@ -105,26 +105,13 @@ function writeJsonFile(filePath, data) {
         if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true });
         }
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+        const temporary = filePath + '.tmp';
+        fs.writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
+        fs.renameSync(temporary, filePath);
         return true;
     } catch (error) {
         console.error(`Error writing ${filePath}:`, error.message);
         return false;
-    }
-}
-
-// Check if we need to reset (no configVersion or wrong version)
-function needsReset() {
-    const configPath = getConfigPath();
-    if (!fs.existsSync(configPath)) {
-        return true;
-    }
-
-    try {
-        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-        return !config.configVersion || config.configVersion !== CONFIG_VERSION;
-    } catch {
-        return true;
     }
 }
 
@@ -153,14 +140,22 @@ function resetConfigDir() {
 
 // Initialize storage - call this on app startup
 function initializeStorage() {
-    if (needsReset()) {
-        resetConfigDir();
-    } else {
-        // Ensure history directory exists
-        const historyDir = getHistoryDir();
-        if (!fs.existsSync(historyDir)) {
-            fs.mkdirSync(historyDir, { recursive: true });
+    fs.mkdirSync(getHistoryDir(), { recursive: true });
+    const configPath = getConfigPath();
+    if (fs.existsSync(configPath)) {
+        const saved = readJsonFile(configPath, null);
+        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+            fs.renameSync(configPath, configPath + '.' + Date.now() + '.bak');
+        } else if (!saved.configVersion || saved.configVersion < CONFIG_VERSION) {
+            setConfig(saved);
         }
+    }
+    for (const [file, defaults] of [
+        [configPath, DEFAULT_CONFIG],
+        [getCredentialsPath(), DEFAULT_CREDENTIALS],
+        [getPreferencesPath(), DEFAULT_PREFERENCES],
+    ]) {
+        if (!fs.existsSync(file) && !writeJsonFile(file, defaults)) throw new Error('Could not initialize ' + file);
     }
 }
 
@@ -393,6 +388,7 @@ function getModelForToday() {
 // ============ HISTORY ============
 
 function getSessionPath(sessionId) {
+    if (!/^\d+$/.test(String(sessionId))) throw new Error('Invalid session ID');
     return path.join(getHistoryDir(), `${sessionId}.json`);
 }
 

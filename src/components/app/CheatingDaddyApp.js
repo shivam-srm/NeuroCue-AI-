@@ -547,7 +547,7 @@ export class CheatingDaddyApp extends LitElement {
                 return;
             }
 
-            await cheatingDaddy.initializeGemini(this.selectedProfile, this.selectedLanguage);
+            if (!(await cheatingDaddy.initializeGemini(this.selectedProfile, this.selectedLanguage))) return 'Could not start Gemini. Check your API key and connection.';
         }
 
         this.isRecording = audioEnabled;

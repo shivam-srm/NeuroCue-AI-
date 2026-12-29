@@ -67,6 +67,22 @@ test('interview speech keeps the previous answer through filler and shows a cont
     assert.equal(followUp.body.messages.at(-1).content, 'For a product page without polling,\nWhat if the price changes?');
 });
 
+test('interview audio keeps a 200 ms pause and submits after 300 ms on either channel', async t => {
+    const { session, requests } = setup(t, () => Response.json({ text: '' }), { interviewMode: true });
+    const voice = Buffer.alloc(4800, 32);
+    const quiet = Buffer.alloc(4800);
+    for (const feed of [session.systemAudio, session.micAudio]) {
+        session.discardPartialSpeech();
+        for (const frame of [voice, voice, quiet, quiet, voice, voice, quiet, quiet, quiet]) feed(frame);
+        await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.equal(requests.length, 2);
+    for (const request of requests) {
+        assert.equal(request.path, '/api/v1/audio/transcriptions');
+        assert.equal(Buffer.from(request.body.input_audio.data, 'base64').length, 44 + 6 * voice.length);
+    }
+});
+
 test('pausing listening discards unfinished speech on both channels and keeps text available', async t => {
     const { session, requests } = setup(t, () => streamedAnswer());
     for (const channel of [session.systemAudio, session.micAudio]) {

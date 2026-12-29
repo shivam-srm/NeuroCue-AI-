@@ -46,7 +46,6 @@ function formatSpeakerResults(results) {
     return text;
 }
 
-module.exports.formatSpeakerResults = formatSpeakerResults;
 
 // Audio capture variables
 let systemAudioProc = null;
@@ -900,7 +899,12 @@ async function startMacOSAudioCapture(geminiSessionRef) {
         },
     };
 
-    systemAudioProc = spawn(systemAudioPath, [], spawnOptions);
+    const capture = spawn(systemAudioPath, [], spawnOptions);
+    systemAudioProc = capture;
+    capture.on('error', err => {
+        console.error('SystemAudioDump process error:', err);
+        if (systemAudioProc === capture) systemAudioProc = null;
+    });
 
     if (!systemAudioProc.pid) {
         console.error('Failed to start SystemAudioDump');
@@ -957,14 +961,9 @@ async function startMacOSAudioCapture(geminiSessionRef) {
         console.error('SystemAudioDump stderr:', data.toString());
     });
 
-    systemAudioProc.on('close', code => {
+    capture.on('close', code => {
         console.log('SystemAudioDump process closed with code:', code);
-        systemAudioProc = null;
-    });
-
-    systemAudioProc.on('error', err => {
-        console.error('SystemAudioDump process error:', err);
-        systemAudioProc = null;
+        if (systemAudioProc === capture) systemAudioProc = null;
     });
 
     return true;

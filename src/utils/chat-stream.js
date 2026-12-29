@@ -6,7 +6,8 @@ async function readStreamingResponse(response, onText) {
     function consume(line) {
         if (!line.startsWith('data:')) return;
         const data = line.slice(5).trim();
-        if (!data || data === '[DONE]') return;
+        if (!data) return;
+        if (data === '[DONE]') return true;
         const event = JSON.parse(data);
         if (event.error) throw new Error(event.error.message || 'Chat stream failed');
         const token = event.choices?.[0]?.delta?.content;
@@ -20,7 +21,9 @@ async function readStreamingResponse(response, onText) {
         pending += decoder.decode(chunk, { stream: true });
         const lines = pending.split('\n');
         pending = lines.pop();
-        for (const line of lines) consume(line);
+        for (const line of lines) {
+            if (consume(line)) return text;
+        }
     }
     consume(pending + decoder.decode());
     return text;
