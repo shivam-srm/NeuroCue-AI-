@@ -12,6 +12,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
     let windowHeight = DEFAULT_MAIN_WINDOW_SIZE.height;
 
     const mainWindow = new BrowserWindow({
+        icon: path.join(__dirname, '../assets/logo.png'),
         show: false,
         width: windowWidth,
         height: windowHeight,

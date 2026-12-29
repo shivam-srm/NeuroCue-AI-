@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070b17">
+<title>NeuroCue AI · Windows desktop assistant</title>
+<meta name="description" content="Follow a conversation, ask about a shared screen and revisit explanations with NeuroCue AI, an open-source desktop assistant for Windows.">
+<link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070b17;color:#f6f9ff;font:16px/1.6 system-ui,sans-serif}
+main,header,footer{width:min(1136px,89%);margin:auto}header,footer,.brand,nav,.download,.top{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:24px 0;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #21293c}
+a{color:inherit;text-underline-offset:4px}nav{gap:24px;color:#c5cada;font-size:14px}nav a{text-decoration:none}
+a:hover{color:#59e4dc}.brand{gap:10px;font-size:20px;font-weight:700;letter-spacing:-.7px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:6%;padding:clamp(60px,9vw,116px) 0}
+.label,.top,small{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:1.4px;text-transform:uppercase;color:#6ceade}
+h1{font-size:clamp(46px,5.8vw,78px);line-height:1.04;letter-spacing:-.065em;margin:20px 0 24px}
+h1 span{background:linear-gradient(100deg,#4ef6d9,#5ab7ff 55%,#9a8cff);background-clip:text;color:transparent}
+p{color:#b2bcd1;margin:0;max-width:49ch}.intro{font-size:18px;line-height:1.65}
+.download{font-weight:700;gap:12px;border-radius:11px;padding:15px 21px;background:#72f2df;color:#061b22;width:fit-content;text-decoration:none;margin:32px 0 12px}
+.download:hover{background:#a0ffee;color:#021019}.meta,footer{font-size:13px;color:#a0acc2}
+.preview{position:relative;isolation:isolate;padding:36px 0}
+.preview:before{content:'';position:absolute;inset:-12% -5%;z-index:-1;background:radial-gradient(ellipse,#303b8b70,transparent 69%),radial-gradient(ellipse at 30% 45%,#0efbd529,transparent 53%)}
+.panel{border:1px solid #3e4a69;border-radius:22px;background:linear-gradient(140deg,#172339,#0d1224 75%);padding:clamp(22px,3vw,36px);box-shadow:0 30px 75px #01040c80}
+.top{gap:10px}.top img{width:43px}.top span{margin-left:auto;color:#b4bed0;font-size:10px}
+.wave{display:flex;align-items:center;gap:4px;height:78px;margin:14px 0 23px;border-bottom:1px solid #2a3751;padding-bottom:12px}
+.wave i{flex:1;height:var(--h);background:linear-gradient(#50f4db,#6688ff);border-radius:6px}
+h2{font-size:23px;line-height:1.3;letter-spacing:-.6px;margin:0 0 15px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;border-block:1px solid #283044;padding:42px 0}
+h3{margin:10px 0 7px;letter-spacing:-.4px;font-size:19px}.steps p{font-size:15px}
+@media(max-width:810px){.hero,.steps{grid-template-columns:1fr;gap:30px}.hero{padding:53px 0}.preview{padding:0}nav{gap:14px}.brand{font-size:17px}.intro{font-size:16px}.panel{max-width:540px}h1{font-size:clamp(42px,10vw,64px)}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="logo.png" width="40" height="40" alt="">NeuroCue AI</div>
+<nav><a href="https://github.com/shivam-srm/NeuroCue-AI-#readme">Setup guide</a><a href="https://github.com/shivam-srm/NeuroCue-AI-">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div>
+<div class="label">Open source · Windows x64</div>
+<h1>Keep up with<br><span>the conversation.</span></h1>
+<p class="intro">Get explanations as you listen, ask about a shared screen and revisit answers later. NeuroCue AI stays alongside your work in a desktop overlay.</p>
+<a class="download" href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.1/NeuroCue-AI-0.9.1-Setup.exe">
+<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z"/></svg>Download for Windows</a>
+<p class="meta">v0.9.1 · Unsigned installer · <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.1">Verify SHA-256</a></p>
+</div>
+<div class="preview">
+<div class="panel">
+<div class="top"><img src="logo.png" alt="">NeuroCue AI <span>Example</span></div>
+<div class="wave" aria-hidden="true"><i style="--h:8%"></i><i style="--h:12%"></i><i style="--h:18%"></i><i style="--h:10%"></i><i style="--h:28%"></i><i style="--h:38%"></i><i style="--h:18%"></i><i style="--h:50%"></i><i style="--h:70%"></i><i style="--h:26%"></i><i style="--h:46%"></i><i style="--h:24%"></i><i style="--h:58%"></i><i style="--h:90%"></i><i style="--h:66%"></i><i style="--h:41%"></i><i style="--h:24%"></i><i style="--h:16%"></i><i style="--h:20%"></i><i style="--h:32%"></i><i style="--h:15%"></i><i style="--h:21%"></i><i style="--h:44%"></i><i style="--h:60%"></i><i style="--h:82%"></i><i style="--h:42%"></i><i style="--h:21%"></i><i style="--h:52%"></i><i style="--h:77%"></i><i style="--h:96%"></i><i style="--h:58%"></i><i style="--h:35%"></i><i style="--h:61%"></i><i style="--h:42%"></i><i style="--h:27%"></i><i style="--h:18%"></i><i style="--h:32%"></i><i style="--h:44%"></i><i style="--h:20%"></i><i style="--h:30%"></i><i style="--h:56%"></i><i style="--h:38%"></i><i style="--h:14%"></i><i style="--h:22%"></i><i style="--h:16%"></i><i style="--h:12%"></i><i style="--h:8%"></i></div>
+<h2>Why does a second visit to a website feel faster?</h2>
+<p>Your browser saves a local copy of files like images and fonts. On your next visit, it can reuse them while they’re still fresh, so there’s less to download.</p>
+</div></div>
+</section>
+<section class="steps" aria-label="Getting started">
+<div><small>01 / Connect</small><h3>Choose your model</h3><p>Use your own provider key or run a local model. Hosted providers may apply usage limits or fees.</p></div>
+<div><small>02 / Capture</small><h3>Pick what to share</h3><p>Select speaker audio, your microphone or both. Get permission before sharing audio or screenshots with your model.</p></div>
+<div><small>03 / Review</small><h3>Return to a session</h3><p>Open History to revisit a question, check a previous explanation or delete saved sessions.</p></div>
+</section>
+</main>
+<footer>NeuroCue AI · GPL-3.0 <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases">All releases ↗</a></footer>
+</body>
+</html>

@@ -312,6 +312,7 @@ export class OnboardingView extends LitElement {
         if (this.currentSlide === 0) {
             return html`
                 <div class="slide">
+                    <img src="assets/logo.png" width="68" height="68" alt="" />
                     <div class="slide-title">NeuroCue AI</div>
                     <div class="slide-text">Real-time AI that listens, watches, and helps during interviews, meetings, and study sessions.</div>
                     <div class="actions">

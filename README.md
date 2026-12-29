@@ -1,4 +1,8 @@
+<img src="docs/logo.png" width="80" alt="">
+
 # NeuroCue AI
+
+[Download for Windows](https://github.com/shivam-srm/NeuroCue-AI-/releases/latest) · [Website](https://shivam-srm.github.io/NeuroCue-AI-/)
 
 NeuroCue AI is an open-source desktop assistant for live conversations and study sessions. It can use conversation audio and optional screen context to create suggested responses in a desktop overlay. Choose a hosted AI provider with your own API key, an OpenAI-compatible service, or local models.
 

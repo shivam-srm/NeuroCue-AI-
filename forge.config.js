@@ -31,6 +31,7 @@ module.exports = {
             name: '@electron-forge/maker-squirrel',
             config: {
                 name: 'neurocue-ai',
+                setupIcon: require('node:path').resolve(__dirname, 'src/assets/logo.ico'),
                 productName: 'NeuroCue AI',
                 shortcutName: 'NeuroCue AI',
                 createDesktopShortcut: true,

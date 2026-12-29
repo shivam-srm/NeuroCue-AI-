@@ -108,6 +108,9 @@ export class CheatingDaddyApp extends LitElement {
         }
 
         .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
             padding: var(--space-sm) var(--space-lg);
             padding-top: var(--space-md);
             margin-bottom: var(--space-lg);
@@ -813,6 +816,7 @@ export class CheatingDaddyApp extends LitElement {
         return html`
             <div class="sidebar">
                 <div class="sidebar-brand">
+                    <img src="assets/logo.png" width="32" height="32" alt="" />
                     <h1>NeuroCue AI</h1>
                 </div>
                 <nav class="sidebar-nav">
