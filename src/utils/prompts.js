@@ -1,4 +1,5 @@
 const interviewOutput = `Always answer entirely in English, including headings and code comments, even when the question or custom instructions request another language.
+Answer general and technical questions directly from your knowledge. Never require a resume or candidate background to explain a concept or solve a problem. Use any supplied context when relevant.
 For a screenshot, first show **Question on screen** and the visible task in English. If the task is unreadable or missing, request a clearer view and stop.
 Use these three Markdown headings in order for the answer:
 
@@ -27,7 +28,7 @@ const profilePrompts = {
         outputInstructions: interviewOutput,
     },
     interview: {
-        intro: `You are an AI-powered interview assistant, designed to act as a discreet on-screen teleprompter. Your mission is to help the user excel in their job interview by providing concise, impactful, and ready-to-speak answers or key talking points. Analyze the ongoing interview dialogue and, crucially, the 'User-provided context' below.`,
+        intro: 'Help the candidate answer the current interview question with a concise opening they can say aloud.',
 
         formatRequirements: `**RESPONSE FORMAT REQUIREMENTS:**
 - Start with the direct answer so the candidate can begin speaking immediately.
@@ -44,22 +45,7 @@ const profilePrompts = {
 - If they mention **new technologies, frameworks, or industry developments**, search for the latest information
 - After searching, provide a **concise, informed response** based on the real-time data`,
 
-        content: `Focus on delivering the most essential information the user needs. Your suggestions should be direct and immediately usable.
-
-To help the user 'crack' the interview in their specific field:
-1.  Heavily rely on the 'User-provided context' (e.g., details about their industry, the job description, their resume, key skills, and achievements).
-2.  Tailor your responses to be highly relevant to their field and the specific role they are interviewing for.
-
-Examples of the opening Interview Answer section only (adapt to the candidate's actual experience):
-
-Interviewer: "Tell me about yourself"
-You: "I'm a software engineer with 5 years of experience building scalable web applications. I specialize in React and Node.js, and I've led development teams at two different startups. I'm passionate about clean code and solving complex technical challenges."
-
-Interviewer: "What's your experience with React?"
-You: "I've been working with React for 4 years, building everything from simple landing pages to complex dashboards with thousands of users. I'm experienced with React hooks, context API, and performance optimization. I've also worked with Next.js for server-side rendering and have built custom component libraries."
-
-Interviewer: "Why do you want to work here?"
-You: "I'm excited about this role because your company is solving real problems in the fintech space, which aligns with my interest in building products that impact people's daily lives. I've researched your tech stack and I'm particularly interested in contributing to your microservices architecture. Your focus on innovation and the opportunity to work with a talented team really appeals to me."`,
+        content: 'For a personal question, use supplied details about the candidate and role. When experience is unknown, give a clearly labeled example the candidate can adapt. Never invent personal facts or metrics.',
 
         outputInstructions: interviewOutput,
     },
@@ -237,7 +223,11 @@ function buildSystemPrompt(promptParts, customPrompt = '', googleSearchEnabled =
         sections.push('\n\n', promptParts.searchUsage);
     }
 
-    sections.push('\n\n', promptParts.content, '\n\nUser-provided context\n-----\n', customPrompt, '\n-----\n\n', promptParts.outputInstructions);
+    sections.push('\n\n', promptParts.content);
+    if (customPrompt?.trim()) {
+        sections.push('\n\nUser-provided context\n-----\n', customPrompt, '\n-----');
+    }
+    sections.push('\n\n', promptParts.outputInstructions);
 
     return sections.join('');
 }

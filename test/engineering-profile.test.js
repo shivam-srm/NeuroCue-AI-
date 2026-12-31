@@ -2,6 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { getInterviewInstructions, getSystemPrompt, getTranscriptionVocabulary } = require('../src/utils/prompts');
 
+test('technical questions can be answered without a candidate profile', () => {
+    for (const profile of ['interview', 'fullstack-ai']) {
+        const prompt = getSystemPrompt(profile, '   ', false);
+        assert.doesNotMatch(prompt, /User-provided context/i);
+        assert.match(prompt, /Answer general and technical questions directly/);
+        assert.match(prompt, /Never require a resume/);
+    }
+});
+
 test('engineering speech hints use stack spellings without forwarding personal context', () => {
     const context = 'Shiva built a private hiring service using redis, FastAPI and pgvector.';
     assert.equal(getTranscriptionVocabulary('fullstack-ai', context), 'Technical interview. Vocabulary: FastAPI, Redis, pgvector.');

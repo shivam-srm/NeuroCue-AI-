@@ -65,7 +65,7 @@ export class AssistantView extends LitElement {
             user-select: none;
         }
 
-        button, input, select {
+        button, input, select, textarea {
             -webkit-app-region: no-drag;
             font: inherit;
             color: inherit;
@@ -128,7 +128,9 @@ export class AssistantView extends LitElement {
         .status { min-height: 24px; font-size: 12px; color: var(--quiet); }
         .status .message { flex: 1; overflow-wrap: anywhere; }
         .wave { display: flex; height: 16px; align-items: center; gap: 2px; color: var(--mint); }
-        .wave i { width: 2px; height: 5px; border-radius: 4px; background: currentColor; animation: pulse .95s ease-in-out infinite alternate; }
+        .wave i { width: 2px; height: 5px; border-radius: 4px; background: currentColor; }
+        .wave.live i { animation: pulse .45s ease-in-out infinite alternate; }
+        .pending { color: var(--mint); max-height: 62px; overflow: auto; padding: 4px 0 8px; user-select: text; }
         .wave i:nth-child(2) { animation-delay: -.6s; }
         .wave i:nth-child(3) { animation-delay: -1s; }
         .wave i:nth-child(4) { animation-delay: -.3s; }
@@ -197,15 +199,24 @@ export class AssistantView extends LitElement {
         .actions { padding: 4px 8px; border-top: 1px solid var(--line); gap: 1px; }
         .actions button { color: var(--quiet); height: 29px; font-size: 12px; }
         .actions button:first-child { margin-right: auto; color: var(--peach); }
-        .preview { margin-top: 8px; padding: 8px; background: #ffffff09; border-radius: 10px; }
-        .preview img { max-width: 160px; height: 64px; object-fit: contain; border-radius: 4px; }
-        .preview .zoom { height: auto; padding: 0; cursor: zoom-in; }
-        .preview.large .zoom { cursor: zoom-out; flex: 1; min-width: 0; }
-        .preview.large img { max-width: 100%; height: auto; max-height: 325px; }
-        .preview.large span { display: none; }
+        .preview { flex-wrap: wrap; margin-top: 8px; padding: 8px; background: #ffffff09; border-radius: 10px; }
+        .focus-area {
+            position: relative;
+            margin: auto;
+            max-width: 100%;
+            overflow: hidden;
+            cursor: crosshair;
+            touch-action: none;
+            user-select: none;
+            -webkit-app-region: no-drag;
+        }
+        .focus-area img { display: block; max-width: 100%; height: auto; max-height: 325px; pointer-events: none; }
+        .selection { position: absolute; box-sizing: border-box; border: 2px solid var(--mint); box-shadow: 0 0 0 1000px #0009; pointer-events: none; }
+        .crop-tools { display: flex; gap: 6px; align-items: center; width: 100%; }
         .preview span { flex: 1; font-size: 12px; color: var(--quiet); }
         .ask, .settings { margin: 8px 0 2px; }
-        .ask input { flex: 1; background: #080c147d; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; }
+        .ask input, .ask textarea { flex: 1; background: #080c147d; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; }
+        .ask textarea { resize: vertical; min-height: 68px; max-height: 180px; font: 13px/1.45 var(--font-mono); }
         .settings { justify-content: space-between; }
         .settings label { display: flex; align-items: center; gap: 10px; font-size: 12px; }
         .settings input { width: 95px; }
@@ -239,7 +250,10 @@ export class AssistantView extends LitElement {
         paused: { state: true },
         tool: { state: true },
         snapshot: { state: true },
-        zoomed: { state: true },
+        crop: { state: true },
+        pendingQuestion: { state: true },
+        speakerActive: { state: true },
+        micActive: { state: true },
         notice: { state: true },
         copied: { state: true },
         fontSize: { state: true },
@@ -259,6 +273,11 @@ export class AssistantView extends LitElement {
         this.captureWindow = null;
         this.ipc = window.require?.('electron').ipcRenderer;
         this.shortcuts = {
+            'pending-question': (_, text) => { this.pendingQuestion = text; },
+            'speech-activity': (_, { source, active }) => {
+                if (source === 'speaker') this.speakerActive = active;
+                if (source === 'microphone') this.micActive = active;
+            },
             'navigate-previous-response': () => this.navigate(-1),
             'navigate-next-response': () => this.navigate(1),
             'scroll-response-up': () => this.scrollAnswer(-1),
@@ -273,6 +292,7 @@ export class AssistantView extends LitElement {
 
     disconnectedCallback() {
         this.sizeObserver?.disconnect();
+        clearTimeout(this.renderTimer);
         clearTimeout(this.copyTimer);
         for (const [channel, handler] of Object.entries(this.shortcuts)) this.ipc?.removeListener(channel, handler);
         super.disconnectedCallback();
@@ -296,17 +316,32 @@ export class AssistantView extends LitElement {
             this.notice = '';
         }
         if (changes.has('currentResponseIndex')) this.copied = false;
-        if (changes.has('snapshot')) this.zoomed = false;
+        if (changes.has('snapshot')) {
+            this.crop = null;
+            this.dragStart = null;
+        }
     }
 
     updated(changes) {
+        // Coalesce token bursts so parsing markdown and highlighting code don't stall the overlay.
         const container = this.shadowRoot.querySelector('#responseContainer');
+        clearTimeout(this.renderTimer);
         if (!container) return;
         const { answer } = this.current;
         if (this.renderedText === answer && container === this.lastContainer) return;
+        const wait = 50 - (performance.now() - this.lastPaint);
+        if (wait > 0 && container === this.lastContainer && !changes.has('currentResponseIndex')) {
+            this.renderTimer = setTimeout(() => this.paintAnswer(container, answer), wait);
+            return;
+        }
+        if (changes.has('currentResponseIndex')) container.scrollTop = 0;
+        this.paintAnswer(container, answer);
+    }
+
+    paintAnswer(container, answer) {
+        this.lastPaint = performance.now();
         this.lastContainer = container;
         this.renderedText = answer;
-        if (changes.has('currentResponseIndex')) container.scrollTop = 0;
         try {
             const renderer = new window.marked.Renderer();
             // A shared screen can contain arbitrary HTML. Render it as text.
@@ -338,6 +373,7 @@ export class AssistantView extends LitElement {
 
     toggleListening() {
         this.paused = !this.paused;
+        this.micActive = this.speakerActive = false;
         this.ipc.send('pause-listening', this.paused);
     }
 
@@ -352,7 +388,7 @@ export class AssistantView extends LitElement {
             } catch {
                 this.captureChoices = [];
             }
-        } else if (this.tool === 'ask') {
+        } else if (this.tool === 'ask' || this.tool === 'review') {
             await this.updateComplete;
             const input = this.shadowRoot.querySelector('#textInput');
             input.value = initialText;
@@ -366,8 +402,63 @@ export class AssistantView extends LitElement {
         this.tool = '';
     }
 
+    pointOnPreview(event) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const clamp = value => Math.max(0, Math.min(1, value));
+        return { x: clamp((event.clientX - rect.left) / rect.width), y: clamp((event.clientY - rect.top) / rect.height) };
+    }
+
+    beginCrop(event) {
+        if (event.button !== 0 || !event.isPrimary) return;
+        if (this.tool === 'review') {
+            this.tool = '';
+            this.notice = '';
+        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        this.dragStart = this.pointOnPreview(event);
+        this.crop = null;
+    }
+
+    moveCrop(event) {
+        if (!this.dragStart || !event.isPrimary) return;
+        const { x, y } = this.pointOnPreview(event);
+        const start = this.dragStart;
+        this.crop = {
+            x: Math.min(start.x, x), y: Math.min(start.y, y),
+            width: Math.abs(start.x - x), height: Math.abs(start.y - y),
+        };
+    }
+
+    endCrop(event) {
+        if (!this.dragStart || !event.isPrimary) return;
+        this.moveCrop(event);
+        this.dragStart = null;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.type === 'pointercancel' || this.crop.width * rect.width < 8 || this.crop.height * rect.height < 8) {
+            this.crop = null;
+        }
+    }
+
+    selectedFrame() {
+        if (!this.crop) return this.snapshot;
+        const image = this.shadowRoot.querySelector('.focus-area img');
+        if (!image?.naturalWidth) throw new Error('Wait for the screenshot to load before solving.');
+        const { x, y, width, height } = this.crop;
+        const w = width * image.naturalWidth;
+        const h = height * image.naturalHeight;
+        // Keep source pixels and enlarge small selections for OCR.
+        const scale = Math.max(1, Math.min(2, 1440 / Math.max(w, h)));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        const context = canvas.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, x * image.naturalWidth, y * image.naturalHeight, w, h, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.96).split(',')[1];
+    }
+
     async handleScreenAnswer(previewOnly = false) {
-        if (this.isAnalyzing || this.tool === 'windows') return;
+        if (this.isAnalyzing || this.tool === 'windows' || this.dragStart) return;
         this.collapsed = false;
         this.isAnalyzing = true;
         this.notice = '';
@@ -377,7 +468,15 @@ export class AssistantView extends LitElement {
                 this.snapshot = await window.previewScreenFrame(this.captureWindow?.id);
             } else {
                 if (this.responses.length) this.navigate(this.responses.length - 1 - this.currentResponseIndex);
-                if (await window.captureManualScreenshot(this.captureWindow?.id, this.snapshot)) this.snapshot = '';
+                const frame = this.selectedFrame();
+                if (this.snapshot && !frame) throw new Error('Could not encode the selection. Try a new screenshot.');
+                const result = await window.captureManualScreenshot(this.captureWindow?.id, frame);
+                if (result?.reviewText) {
+                    await this.toggleTool('review', result.reviewText);
+                    this.notice = result.error;
+                } else if (result) {
+                    this.snapshot = '';
+                }
             }
         } catch (error) {
             this.notice = error.message;
@@ -401,8 +500,11 @@ export class AssistantView extends LitElement {
         event.preventDefault();
         const value = this.shadowRoot.querySelector('#textInput').value.trim();
         if (value) {
+            const review = this.tool === 'review';
+            if (review) this.snapshot = '';
             this.tool = '';
-            this.onSendText(value);
+            this.notice = '';
+            this.onSendText(review ? 'Solve this corrected screen question. Preserve the code and values exactly.\n' + value : value);
         }
     }
 
@@ -415,6 +517,7 @@ export class AssistantView extends LitElement {
     clearPanel() {
         this.tool = '';
         this.notice = '';
+        this.pendingQuestion = '';
         this.snapshot = '';
         this.collapsed = false;
         this.onClear();
@@ -422,10 +525,13 @@ export class AssistantView extends LitElement {
 
     get statusMessage() {
         if (this.clickThrough) return 'Click-through enabled';
-        if (this.isAnalyzing && this.status.includes('Windows OCR')) return this.status;
+        if (this.isAnalyzing && (this.status === 'Writing screen answer…' || this.status.includes('Windows OCR'))) return this.status;
         if (this.isAnalyzing) return 'Reading screen…';
         if (this.paused) return 'Listening paused';
         if (this.status && !/^(ready|listening|live|local ai live)[. …]*$/i.test(this.status)) return this.status;
+        if (this.speakerActive && this.micActive) return 'Receiving speaker and microphone audio';
+        if (this.speakerActive) return 'Receiving speaker audio';
+        if (this.micActive) return 'Receiving microphone audio';
         if (this.audioEnabled) return 'Listening for the next question';
         if (this.screenOnly) return 'Select the meeting window, then snap or analyze the shared screen.';
         return 'Ready for a question or screenshot';
@@ -451,7 +557,7 @@ export class AssistantView extends LitElement {
                     title="Preview a new screenshot">${icon('camera')} Snap</button>
                 <button class="primary" @click=${() => this.handleScreenAnswer()} ?disabled=${this.isAnalyzing || this.tool === 'windows'}
                     title=${this.snapshot ? 'Solve the saved screenshot' : 'Analyze Screen'}>
-                    ${icon('analyze')} ${this.isAnalyzing ? 'Reading…' : this.snapshot ? 'Solve' : 'Analyze'}
+                    ${icon('analyze')} ${this.isAnalyzing ? 'Reading…' : this.crop ? 'Solve area' : this.snapshot ? 'Solve' : 'Analyze'}
                 </button>
                 <span class="divider"></span>
                 ${this.screenOnly ? '' : html`
@@ -481,6 +587,13 @@ export class AssistantView extends LitElement {
                             @click=${() => this.selectWindow(source)}>${icon('monitor')} <span class="ellipsis">${source.name}</span></button>
                     `)}
             </div>`;
+        }
+        if (this.tool === 'review') {
+            return html`<form class="ask" @submit=${this.submitQuestion}>
+                <textarea id="textInput" rows="4" aria-label="Review recognized screen text" spellcheck="false" required></textarea>
+                <button class="primary" type="submit">${icon('send')} Send text</button>
+                <button class="icon" type="button" aria-label="Close review" @click=${() => this.toggleTool('review')}>${icon('close')}</button>
+            </form>`;
         }
         if (this.tool === 'ask') {
             return html`<form class="ask" @submit=${this.submitQuestion}>
@@ -534,7 +647,8 @@ export class AssistantView extends LitElement {
             ${this.renderToolbar()}
             ${this.collapsed ? '' : html`<main class="panel">
                 <div class="status">
-                    ${this.audioEnabled && !this.paused ? html`<span class="wave"><i></i><i></i><i></i><i></i></span>` : icon('monitor', 14)}
+                    ${this.audioEnabled && !this.paused ? html`<span class="wave ${this.speakerActive || this.micActive ? 'live' : ''}">
+                        <i></i><i></i><i></i><i></i></span>` : icon('monitor', 14)}
                     <span class="message" role="status">${this.statusMessage}</span>
                     ${this.responses.length > 1 ? html`<nav class="pager" aria-label="Answer history">
                         <button class="icon" aria-label="Previous answer" @click=${() => this.navigate(-1)}
@@ -544,15 +658,25 @@ export class AssistantView extends LitElement {
                             ?disabled=${this.currentResponseIndex >= this.responses.length - 1}>${icon('right')}</button>
                     </nav>` : ''}
                 </div>
+                ${this.pendingQuestion ? html`<div class="pending" aria-live="polite">${this.pendingQuestion}</div>` : ''}
                 ${this.renderTool()}
                 ${this.notice ? html`<div role="alert" class="notice">${this.notice}</div>` : ''}
-                ${this.snapshot && !this.isAnalyzing ? html`<div class="preview ${this.zoomed ? 'large' : ''}">
-                    <button class="zoom" aria-label="Toggle preview size" @click=${() => { this.zoomed = !this.zoomed; }}>
-                        <img src="data:image/jpeg;base64,${this.snapshot}" alt="Captured screen" />
-                    </button>
-                    <span class="ellipsis">${this.captureWindow?.name || 'Session display'} · 1 screenshot</span>
-                    <button class="icon" aria-label="Discard screenshot" ?disabled=${this.isAnalyzing}
-                        @click=${() => { this.snapshot = ''; }}>${icon('close')}</button>
+                ${this.snapshot && !this.isAnalyzing ? html`<div class="preview">
+                    <div class="crop-tools">
+                        <span>${this.crop ? 'Only the highlighted area will be sent.' : 'Drag to select an area, or solve the full screenshot.'}</span>
+                        ${this.crop ? html`<button @click=${() => { this.crop = null; }}>Reset area</button>` : ''}
+                        <button class="icon" aria-label="Discard screenshot" @click=${() => {
+                            this.snapshot = '';
+                            this.notice = '';
+                            if (this.tool === 'review') this.tool = '';
+                        }}>${icon('close')}</button>
+                    </div>
+                    <div class="focus-area" @pointerdown=${this.beginCrop} @pointermove=${this.moveCrop}
+                        @pointerup=${this.endCrop} @pointercancel=${this.endCrop}>
+                        <img draggable="false" src="data:image/jpeg;base64,${this.snapshot}" alt="Captured screen" />
+                        ${this.crop ? html`<div class="selection" style="left:${100 * this.crop.x}%;top:${100 * this.crop.y}%;
+                            width:${100 * this.crop.width}%;height:${100 * this.crop.height}%"></div>` : ''}
+                    </div>
                 </div>` : ''}
                 ${this.tool === 'windows' || (this.snapshot && !this.isAnalyzing) ? '' : this.renderAnswer()}
             </main>`}

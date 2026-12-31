@@ -102,6 +102,7 @@ test('spoken answers publish the first text before the next chunk or end of stre
     const visible = Promise.withResolvers();
     const finished = Promise.withResolvers();
     const updates = [];
+    const delivery = [];
     let stream;
     const { session } = setup(t, path => {
         if (path.endsWith('/transcriptions')) return Response.json({ text: 'Why cache?' });
@@ -114,6 +115,8 @@ test('spoken answers publish the first text before the next chunk or end of stre
     }, {
         interviewMode: true,
         sendToRenderer(channel, data) {
+            if (channel === 'speech-activity' || channel === 'pending-question') delivery.push(data);
+            if (channel === 'new-response') delivery.push('first answer');
             if (channel === 'new-response') visible.resolve(data);
             if (channel === 'update-response') updates.push(data.answer);
         },
@@ -122,6 +125,10 @@ test('spoken answers publish the first text before the next chunk or end of stre
     for (let i = 0; i < 2; i++) session.systemAudio(Buffer.alloc(4800, 32));
     for (let i = 0; i < 6; i++) session.systemAudio(Buffer.alloc(4800));
     assert.deepEqual(await visible.promise, { question: 'Why cache?', answer: 'Caching' });
+    assert.deepEqual(delivery, [
+        { source: 'speaker', active: true }, { source: 'speaker', active: false },
+        'Why cache?', 'first answer', '',
+    ]);
     stream.enqueue(Buffer.from('data: {"choices":[{"delta":{"content":" avoids repeated reads."}}]}\n\n'));
     stream.close();
     assert.equal(await finished.promise, 'Caching avoids repeated reads.');

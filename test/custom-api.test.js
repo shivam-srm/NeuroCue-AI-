@@ -357,3 +357,100 @@ test('a stalled NVIDIA stream switches to direct Lightning and finishes at DONE 
     assert.deepEqual(calls, ['qwen/qwen4-35b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b']);
     assert.deepEqual(saved, [['First', 'Recovered'], ['Second', 'Recovered']]);
 });
+
+function meetingSession(t) {
+    const events = [];
+    const saved = [];
+    const session = createCustomApiSession({
+        connection: {
+            baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+            visionModel: 'qwen/qwen4-35b-a3b', transcriptionModel: 'whisper-large-v3-turbo',
+        },
+        interviewMode: true,
+        systemPrompt: 'Private meeting notes',
+        sendToRenderer: (name, payload) => events.push([name, payload]),
+        saveScreenAnalysis: (...entry) => saved.push(entry),
+        saveConversationTurn() {},
+    });
+    t.after(() => session.close());
+    return { session, events, saved };
+}
+
+test('Windows meeting screen starts OCR alongside stalled vision and sends the recognized question only once',
+    { skip: process.platform !== 'win32', timeout: 5000 }, async t => {
+        const { session, events, saved } = meetingSession(t);
+        const ocr = t.mock.method(screenReader, 'readWindowsScreenText', async () => 'What is 24 plus 13?');
+        const requests = [];
+        t.mock.method(globalThis, 'fetch', async (_, options) => {
+            requests.push(JSON.parse(options.body));
+            if (requests.length === 1) {
+                assert.equal(ocr.mock.callCount(), 1);
+                return new Promise((resolve, reject) => {
+                    options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+                });
+            }
+            return Response.json({ choices: [{ message: { content: '37' } }] });
+        });
+        const result = await session.sendImage('selected-frame', 'Read the problem');
+        assert.equal(result.text, '37');
+        assert.equal(ocr.mock.callCount(), 1);
+        assert.equal(requests.length, 2);
+        assert.match(requests[1].messages.at(-1).content, /24 plus 13/);
+        assert.doesNotMatch(JSON.stringify(requests[1]), /Private meeting notes|selected-frame/);
+        assert.equal(saved.length, 1);
+        assert.deepEqual(events.filter(([name]) => name.endsWith('-response')), [
+            ['new-response', { screenTextOnly: true, answer: '37' }],
+        ]);
+    });
+
+test('a successful diagram answer cancels unused Windows recognition without duplicate replies',
+    { skip: process.platform !== 'win32' }, async t => {
+        const { session, saved } = meetingSession(t);
+        let recognitionSignal;
+        t.mock.method(screenReader, 'readWindowsScreenText', (_, signal) => {
+            recognitionSignal = signal;
+            return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+        });
+        const post = t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: 'A leads to B.' } }] }));
+        assert.equal((await session.sendImage('diagram', 'Read it')).text, 'A leads to B.');
+        assert.equal(recognitionSignal.aborted, true);
+        assert.equal(post.mock.callCount(), 1);
+        assert.equal(saved.length, 1);
+    });
+
+test('manual screen analysis interrupts a long spoken answer and preserves the visible partial answer',
+    { timeout: 2500 }, async t => {
+        const { session, events } = meetingSession(t);
+        t.mock.method(screenReader, 'readWindowsScreenText', async () => '');
+        const started = Promise.withResolvers();
+        t.mock.method(globalThis, 'fetch', async (url, options) => {
+            if (url.endsWith('transcriptions')) return Response.json({ text: 'What is a cache?' });
+            if (JSON.parse(options.body).model.includes('qwen')) return Response.json({ choices: [{ message: { content: 'Diagram' } }] });
+            return new Response(new ReadableStream({
+                start(stream) {
+                    stream.enqueue(Buffer.from('data: {"choices":[{"delta":{"content":"A cache"}}]}\n\n'));
+                    options.signal.addEventListener('abort', () => stream.error(options.signal.reason), { once: true });
+                    setImmediate(started.resolve);
+                },
+            }));
+        });
+        for (const value of [32, 32, 0, 0, 0]) session.systemAudio(Buffer.alloc(4800, value));
+        await started.promise;
+        assert.equal((await session.sendImage('frame', 'Read it')).text, 'Diagram');
+        assert.deepEqual(events.filter(([name]) => name === 'new-response').map(([, payload]) => payload.answer || payload), ['A cache', 'Diagram']);
+    });
+
+test('incomplete code and diagram OCR require review instead of a guessed answer', async t => {
+    const { session, events, saved } = meetingSession(t);
+    const post = t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 503 }));
+    const read = t.mock.method(screenReader, 'readWindowsScreenText');
+    for (const text of ['What is the output?\nvalues —\nprint(sum(values)', 'How does this flowchart work?']) {
+        read.mock.mockImplementation(async () => text);
+        const result = await session.sendImage('frame', 'Read the slide');
+        assert.equal(result.success, false);
+        assert.equal(result.reviewText, text);
+    }
+    assert.equal(post.mock.callCount(), 2);
+    assert.equal(saved.length, 0);
+    assert.equal(events.some(([name]) => name === 'new-response'), false);
+});
