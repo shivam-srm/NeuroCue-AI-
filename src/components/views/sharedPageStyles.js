@@ -11,18 +11,22 @@ export const unifiedPageStyles = css`
     :host {
         display: block;
         height: 100%;
+        min-width: 0;
+        line-height: 1.45;
     }
 
     .unified-page {
         height: 100%;
         overflow-y: auto;
-        padding: var(--space-lg);
+        padding: 3px var(--space-lg) 24px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-strong) transparent;
         background: var(--bg-app);
     }
 
     .unified-wrap {
         width: 100%;
-        max-width: 1160px;
+        max-width: 960px;
         margin: 0 auto;
         display: flex;
         flex-direction: column;
@@ -35,6 +39,9 @@ export const unifiedPageStyles = css`
         font-weight: var(--font-weight-semibold);
         color: var(--text-primary);
         margin-bottom: 4px;
+        letter-spacing: -.65px;
+        line-height: 1.36;
+        margin-top: 0;
     }
 
     .page-subtitle {
@@ -46,14 +53,14 @@ export const unifiedPageStyles = css`
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         background: var(--bg-surface);
-        padding: var(--space-md);
+        padding: clamp(15px, 2.4vw, 23px);
     }
 
     .surface-title {
         color: var(--text-primary);
         font-size: var(--font-size-md);
         font-weight: var(--font-weight-semibold);
-        margin-bottom: 4px;
+        margin-bottom: 12px;
     }
 
     .surface-subtitle {
@@ -65,7 +72,7 @@ export const unifiedPageStyles = css`
     .form-grid {
         display: flex;
         flex-direction: column;
-        gap: var(--space-sm);
+        gap: 15px;
     }
 
     .form-row {
@@ -100,12 +107,15 @@ export const unifiedPageStyles = css`
     }
 
     .control {
-        width: 200px;
-        background: var(--bg-elevated);
+        width: min(260px, 62%);
+        min-width: 0;
+        background-color: var(--bg-app);
+        cursor: text;
+        user-select: text;
         color: var(--text-primary);
         border: 1px solid var(--border);
         border-radius: var(--radius-sm);
-        padding: 8px 12px;
+        padding: 10px 12px;
         font-size: var(--font-size-sm);
         transition: border-color var(--transition), box-shadow var(--transition);
     }
@@ -137,6 +147,21 @@ export const unifiedPageStyles = css`
         line-height: 1.45;
     }
 
+    button, a, summary, button.control { cursor: pointer; }
+    button:focus-visible, summary:focus-visible, a:focus-visible, .control:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+    button svg { flex-shrink: 0; pointer-events: none; }
+    ::placeholder { color: var(--text-muted); opacity: .85; }
+    .switcher { display:flex; gap:5px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
+    .switcher button {
+        color:var(--text-muted); padding: 9px 13px 12px; border:0; background:transparent;
+        border-bottom: 2px solid transparent; font-weight:570; font-size:13px;
+    }
+    .switcher button:hover { color:var(--text-primary); }
+    .switcher button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+
     .chip {
         display: inline-flex;
         align-items: center;
@@ -166,7 +191,7 @@ export const unifiedPageStyles = css`
 
     @media (max-width: 640px) {
         .unified-page {
-            padding: var(--space-md);
+            padding-inline: var(--space-md);
         }
     }
 `;

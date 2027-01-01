@@ -4,12 +4,13 @@ const storage = require('../storage');
 
 let mouseEventsIgnored = false;
 
-const DEFAULT_MAIN_WINDOW_SIZE = { width: 760, height: 540 };
+const DEFAULT_MAIN_WINDOW_SIZE = { width: 920, height: 636 };
 const MIN_WINDOW_SIZE = { width: 620, height: 320 };
 
 function createWindow(sendToRenderer, geminiSessionRef) {
-    let windowWidth = DEFAULT_MAIN_WINDOW_SIZE.width;
-    let windowHeight = DEFAULT_MAIN_WINDOW_SIZE.height;
+    const workArea = screen.getPrimaryDisplay().workArea;
+    const windowWidth = Math.min(DEFAULT_MAIN_WINDOW_SIZE.width, workArea.width);
+    const windowHeight = Math.min(DEFAULT_MAIN_WINDOW_SIZE.height, workArea.height);
 
     const mainWindow = new BrowserWindow({
         icon: path.join(__dirname, '../assets/logo.png'),
@@ -343,6 +344,22 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
     }
     ipcMain.on('view-changed', changeView);
 
+    // Only the dashboard uses these bounds. The live overlay manages its own size.
+    let restoreBounds;
+    ipcMain.handle('window-toggle-size', event => {
+        if (mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || setupBounds) return;
+        const bounds = mainWindow.getBounds();
+        const area = screen.getDisplayMatching(bounds).workArea;
+        // Display scaling can shift a restored frameless window by a pixel or two.
+        if (restoreBounds && Math.abs(bounds.width - area.width) <= 2 && Math.abs(bounds.height - area.height) <= 2) {
+            mainWindow.setBounds(restoreBounds);
+            restoreBounds = null;
+        } else {
+            restoreBounds = bounds;
+            mainWindow.setBounds(area);
+        }
+    });
+
     ipcMain.handle('window-minimize', () => {
         if (!mainWindow.isDestroyed()) {
             mainWindow.minimize();
@@ -352,7 +369,7 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
     mainWindow.once('closed', () => {
         globalShortcut.unregisterAll();
         mouseEventsIgnored = false;
-        for (const channel of ['list-analysis-windows', 'window-minimize', 'toggle-window-visibility']) ipcMain.removeHandler(channel);
+        for (const channel of ['list-analysis-windows', 'window-minimize', 'window-toggle-size', 'toggle-window-visibility']) ipcMain.removeHandler(channel);
         ipcMain.removeListener('live-panel-height', resizePanel);
         ipcMain.removeListener('view-changed', changeView);
     });

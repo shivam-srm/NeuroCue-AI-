@@ -8,6 +8,8 @@ import { OnboardingView } from '../views/OnboardingView.js';
 import { AICustomizeView } from '../views/AICustomizeView.js';
 import { FeedbackView } from '../views/FeedbackView.js';
 
+import { icon, responseFontSize } from '../views/dashboard.js';
+
 export class CheatingDaddyApp extends LitElement {
     static styles = css`
         * {
@@ -19,239 +21,106 @@ export class CheatingDaddyApp extends LitElement {
             user-select: none;
         }
 
+
         :host {
             display: block;
             width: 100%;
             height: 100vh;
             overflow: hidden;
-            border-radius: 12px;
-            background: var(--bg-app);
             color: var(--text-primary);
         }
-
-        /* ── Full app shell: top bar + sidebar/content ── */
 
         .app-shell {
+            --sidebar-width: clamp(180px, 22vw, 222px);
+            --muted: color-mix(in srgb, var(--text-primary) 68%, var(--dashboard-bg));
+            --text-muted: var(--muted);
+            --text-secondary: color-mix(in srgb, var(--text-primary) 82%, var(--dashboard-bg));
+            --bg-app: var(--dashboard-bg);
+            --bg-surface: color-mix(in srgb, var(--bg-app) 96%, var(--text-primary));
+            --bg-elevated: color-mix(in srgb, var(--bg-app) 92%, var(--text-primary));
+            --bg-hover: color-mix(in srgb, var(--bg-app) 89%, var(--text-primary));
+            --border: color-mix(in srgb, var(--text-primary) 11%, var(--bg-app));
+            --border-strong: color-mix(in srgb, var(--text-primary) 25%, var(--bg-app));
+            --accent: var(--dashboard-accent);
+            --tint: color-mix(in srgb, var(--accent) 14%, var(--bg-app));
+            --radius-md: 13px;
+            --radius-sm: 8px;
+            --space-lg: clamp(20px, 3.3vw, 40px);
+            --font-size-xs: 12px;
+            --font-size-xl: 25px;
+            --font-size-md: 15px;
+            --font: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+            color-scheme: var(--dashboard-scheme);
             display: flex;
-            height: calc(100vh - 2px);
-            margin: 1px;
+            height: 100%;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-app);
             overflow: hidden;
-            border: 2px solid rgba(255, 255, 255, 0.18);
-            border-radius: 11px;
+            border-radius: 13px;
         }
-
-        .top-drag-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            height: 38px;
-            background: transparent;
-        }
-
-        .drag-region {
-            flex: 1;
-            height: 100%;
-            -webkit-app-region: drag;
-        }
-
-        .traffic-lights {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 0 var(--space-md);
-            height: 100%;
-            -webkit-app-region: no-drag;
-        }
-
-        .traffic-light {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: none;
-            cursor: pointer;
-            padding: 0;
-            transition: opacity 0.15s ease;
-        }
-
-        .traffic-light:hover {
-            opacity: 0.8;
-        }
-
-        .traffic-light.close {
-            background: #ff5f57;
-        }
-
-        .traffic-light.minimize {
-            background: #febc2e;
-        }
-
-        .traffic-light.maximize {
-            background: #28c840;
-        }
-
         .sidebar {
             width: var(--sidebar-width);
-            min-width: var(--sidebar-width);
-            background: var(--bg-surface);
+            flex: none;
+            background: color-mix(in srgb, var(--bg-app) 98%, var(--text-primary));
             border-right: 1px solid var(--border);
+            padding: 0 12px 14px;
             display: flex;
             flex-direction: column;
-            padding: 42px 0 var(--space-md) 0;
-            transition:
-                width var(--transition),
-                min-width var(--transition),
-                opacity var(--transition);
+            overflow: auto;
         }
-
         .sidebar-brand {
             display: flex;
+            -webkit-app-region: drag;
             align-items: center;
-            gap: 9px;
-            padding: var(--space-sm) var(--space-lg);
-            padding-top: var(--space-md);
-            margin-bottom: var(--space-lg);
+            gap: 10px;
+            padding: 21px 7px 27px;
         }
-
-        .sidebar-brand h1 {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-            letter-spacing: -0.01em;
-        }
-
-        .sidebar-nav {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: var(--space-xs);
-            padding: 0 var(--space-sm);
-            -webkit-app-region: no-drag;
-        }
-
-        .nav-item {
-            display: flex;
-            align-items: center;
-            gap: var(--space-sm);
-            padding: var(--space-sm) var(--space-md);
-            border-radius: var(--radius-md);
-            color: var(--text-secondary);
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-medium);
-            cursor: pointer;
-            transition:
-                color var(--transition),
-                background var(--transition);
-            border: none;
-            background: none;
-            width: 100%;
-            text-align: left;
-        }
-
-        .nav-item:hover {
-            color: var(--text-primary);
-            background: var(--bg-hover);
-        }
-
-        .nav-item.active {
-            color: var(--text-primary);
-            background: var(--bg-elevated);
-        }
-
-        .nav-item svg {
-            width: 20px;
-            height: 20px;
-            flex-shrink: 0;
-        }
-
-        .sidebar-footer {
-            padding: var(--space-sm);
-            margin-top: var(--space-sm);
-            -webkit-app-region: no-drag;
-        }
-
-        .update-btn {
-            display: flex;
-            align-items: center;
-            gap: var(--space-sm);
-            width: 100%;
-            padding: var(--space-sm) var(--space-md);
-            border-radius: var(--radius-md);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            background: rgba(239, 68, 68, 0.08);
-            color: var(--danger);
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-medium);
-            cursor: pointer;
-            text-align: left;
-            transition:
-                background var(--transition),
-                border-color var(--transition);
-            animation: update-wobble 5s ease-in-out infinite;
-        }
-
-        .update-btn:hover {
-            background: rgba(239, 68, 68, 0.14);
-            border-color: rgba(239, 68, 68, 0.35);
-        }
-
-        @keyframes update-wobble {
-            0%,
-            90%,
-            100% {
-                transform: rotate(0deg);
-            }
-            92% {
-                transform: rotate(-2deg);
-            }
-            94% {
-                transform: rotate(2deg);
-            }
-            96% {
-                transform: rotate(-1.5deg);
-            }
-            98% {
-                transform: rotate(1.5deg);
-            }
-        }
-
-        .update-btn svg {
-            width: 20px;
-            height: 20px;
-            flex-shrink: 0;
-        }
-
-        .version-text {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            padding: var(--space-xs) var(--space-md);
-        }
-
-        /* ── Main content area ── */
-
-        .content {
-            flex: 1;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            background: var(--bg-app);
-        }
-
-        :host([live]) {
+        .sidebar-brand img { border-radius: 10px; }
+        h1 { font-size: 17px; letter-spacing: -.55px; font-weight: 660; white-space: nowrap; }
+        nav { display: flex; flex-direction: column; gap: 5px; }
+        button {
+            border: 0;
             background: transparent;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 13px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: background 120ms, color 120ms;
         }
-
-        /* Content inner */
-        .content-inner {
-            flex: 1;
-            overflow-y: auto;
-            overflow-x: hidden;
+        button > * { pointer-events: none; }
+        button:hover { background: var(--bg-hover); color: var(--text-primary); }
+        button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .nav-item.active { color: var(--accent); background: var(--tint); font-weight: 620; }
+        .nav-item.active svg { stroke-width: 2.1; }
+        .sidebar-footer { margin-top: auto; padding-top: 24px; display: grid; gap: 2px; }
+        .version-text { border-top: 1px solid var(--border); padding: 15px 10px 2px; margin-top: 10px; }
+        .version-text, .credit, .update-btn { color: var(--text-muted); font-size: 12px; }
+        .credit, .update-btn { padding: 5px 10px; gap: 4px; }
+        .credit:hover, .update-btn { color: var(--accent); }
+        .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .top-drag-bar { display: flex; flex-shrink: 0; justify-content: flex-end; -webkit-app-region: drag; }
+        .top-drag-bar button { -webkit-app-region: no-drag; padding: 8px 13px; border-radius: 0; color: var(--text-muted); }
+        .top-drag-bar .close:hover { background: #cc3549; color: white; }
+        .content-inner { flex: 1; min-height: 0; overflow: hidden; }
+        @media (max-width: 740px) {
+            .app-shell { --sidebar-width: 65px; }
+            .sidebar { padding-inline: 9px; }
+            .sidebar-brand { justify-content: center; }
+            h1, .version-text, button span { display: none; }
+            .sidebar button { justify-content: center; padding-inline: 0; width: 100%; }
         }
-
-        /* Onboarding fills everything */
+        @media (max-height: 498px) {
+            .sidebar-brand { padding-block: 10px; }
+            .sidebar-footer { padding-top: 6px; }
+            .nav-item { padding-block: 7px; }
+            .version-text, .credit { display: none; }
+        }
+                /* Onboarding fills everything */
         .fullscreen {
             position: fixed;
             inset: 0;
@@ -462,6 +331,7 @@ export class CheatingDaddyApp extends LitElement {
     // ── Navigation ──
 
     navigate(view) {
+        if (view === 'main' && this.currentView === 'main') this.shadowRoot.querySelector('main-view')?.closeSetup();
         this.currentView = view;
         this.requestUpdate();
     }
@@ -535,13 +405,7 @@ export class CheatingDaddyApp extends LitElement {
             this.asrStatus = result.asrStatus;
         } else if (providerMode === 'local') {
             const success = await cheatingDaddy.initializeLocal(this.selectedProfile);
-            if (!success) {
-                const mainView = this.shadowRoot.querySelector('main-view');
-                if (mainView && mainView.triggerApiKeyError) {
-                    mainView.triggerApiKeyError();
-                }
-                return;
-            }
+            if (!success) return 'Local AI did not start. Check the selected models and retry the download if needed.';
         } else {
             const apiKey = await cheatingDaddy.storage.getApiKey();
             if (!apiKey || apiKey === '') {
@@ -556,7 +420,7 @@ export class CheatingDaddyApp extends LitElement {
         }
 
         this.isRecording = audioEnabled;
-        this.sessionFontSize = Number(prefs.fontSize) || 15;
+        this.sessionFontSize = responseFontSize(prefs.fontSize);
         this.sessionOpacity = prefs.backgroundTransparency ?? 0.8;
         cheatingDaddy.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality, audioEnabled);
         this.responses = [];
@@ -670,6 +534,9 @@ export class CheatingDaddyApp extends LitElement {
             case 'main':
                 return html`
                     <main-view
+                        .selectedLanguage=${this.selectedLanguage}
+                        .onLanguageChange=${language => this.handleLanguageChange(language)}
+                        .onCustomize=${() => this.navigate('ai-customize')}
                         .selectedProfile=${this.selectedProfile}
                         .onProfileChange=${p => this.handleProfileChange(p)}
                         .onStart=${() => this.handleStart()}
@@ -743,121 +610,33 @@ export class CheatingDaddyApp extends LitElement {
     }
 
     renderSidebar() {
-        const items = [
-            {
-                id: 'main',
-                label: 'Home',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                        <path
-                            d="m19 8.71l-5.333-4.148a2.666 2.666 0 0 0-3.274 0L5.059 8.71a2.67 2.67 0 0 0-1.029 2.105v7.2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.2c0-.823-.38-1.6-1.03-2.105"
-                        />
-                        <path d="M16 15c-2.21 1.333-5.792 1.333-8 0" />
-                    </g>
-                </svg>`,
-            },
-            {
-                id: 'ai-customize',
-                label: 'AI Customization',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <path
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M13 3v7h6l-8 11v-7H5z"
-                    />
-                </svg>`,
-            },
-            {
-                id: 'history',
-                label: 'History',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                        <path
-                            d="M10 20.777a9 9 0 0 1-2.48-.969M14 3.223a9.003 9.003 0 0 1 0 17.554m-9.421-3.684a9 9 0 0 1-1.227-2.592M3.124 10.5c.16-.95.468-1.85.9-2.675l.169-.305m2.714-2.941A9 9 0 0 1 10 3.223"
-                        />
-                        <path d="M12 8v4l3 3" />
-                    </g>
-                </svg>`,
-            },
-            {
-                id: 'customize',
-                label: 'Settings',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                        <path
-                            d="M19.875 6.27A2.23 2.23 0 0 1 21 8.218v7.284c0 .809-.443 1.555-1.158 1.948l-6.75 4.27a2.27 2.27 0 0 1-2.184 0l-6.75-4.27A2.23 2.23 0 0 1 3 15.502V8.217c0-.809.443-1.554 1.158-1.947l6.75-3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98z"
-                        />
-                        <path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
-                    </g>
-                </svg>`,
-            },
-            {
-                id: 'feedback',
-                label: 'Feedback',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                        <path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9.5 9h.01m4.99 0h.01" />
-                        <path d="M9.5 13a3.5 3.5 0 0 0 5 0" />
-                    </g>
-                </svg>`,
-            },
-            {
-                id: 'help',
-                label: 'Help',
-                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                        <path d="M12 3c7.2 0 9 1.8 9 9s-1.8 9-9 9s-9-1.8-9-9s1.8-9 9-9m0 13v.01" />
-                        <path d="M12 13a2 2 0 0 0 .914-3.782a1.98 1.98 0 0 0-2.414.483" />
-                    </g>
-                </svg>`,
-            },
-        ];
-
+        const link = (id, label) => html`
+            <button class="nav-item ${this.currentView === id ? 'active' : ''}"
+                aria-current=${this.currentView === id ? 'page' : 'false'}
+                @click=${() => this.navigate(id)} title=${label} aria-label=${label}>
+                ${icon(id, 19)}<span>${label}</span>
+            </button>`;
         return html`
-            <div class="sidebar">
-                <div class="sidebar-brand">
-                    <img src="assets/logo.png" width="32" height="32" alt="" />
-                    <h1>NeuroCue AI</h1>
-                </div>
-                <nav class="sidebar-nav">
-                    ${items.map(
-                        item => html`
-                            <button
-                                class="nav-item ${this.currentView === item.id ? 'active' : ''}"
-                                @click=${() => this.navigate(item.id)}
-                                title=${item.label}
-                            >
-                                ${item.icon} ${item.label}
-                            </button>
-                        `
-                    )}
+            <aside class="sidebar">
+                <div class="sidebar-brand"><img src="assets/logo.png" width="34" height="34" alt="" /><h1>NeuroCue AI</h1></div>
+                <nav aria-label="Workspace">
+                    ${link('main', 'Home')}
+                    ${link('ai-customize', 'Customize AI')}
+                    ${link('history', 'History')}
+                    ${link('customize', 'Settings')}
                 </nav>
                 <div class="sidebar-footer">
-                    ${
-                        this._updateAvailable
-                            ? html`
-                                  <button class="update-btn" @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/NeuroCue-AI-/releases')}>
-                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                                          <path
-                                              fill="none"
-                                              stroke="currentColor"
-                                              stroke-linecap="round"
-                                              stroke-linejoin="round"
-                                              stroke-width="2"
-                                              d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5l5-5m-5-7v12"
-                                          />
-                                      </svg>
-                                      Update available
-                                  </button>
-                              `
-                            : html` <div class="version-text">v${this._localVersion}</div> `
-                    }
+                    ${link('help', 'Help')}
+                    ${link('feedback', 'Feedback')}
+                    ${this._updateAvailable ? html`<button class="update-btn" title="Update available"
+                        @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/NeuroCue-AI-/releases')}>
+                        ${icon('external', 15)}<span>Update available</span></button>` : ''}
+                    <div class="version-text">NeuroCue AI v${this._localVersion}</div>
+                    <button class="credit" title="Shivam’s portfolio" @click=${() => this.handleExternalLinkClick('https://www.techwithshivam.in/')}>
+                        <span>Developed by Shivam</span>${icon('external', 13)}
+                    </button>
                 </div>
-            </div>
-        `;
+            </aside>`;
     }
 
     render() {
@@ -870,16 +649,13 @@ export class CheatingDaddyApp extends LitElement {
 
         return html`
             <div class="app-shell">
-                <div class="top-drag-bar">
-                    <div class="traffic-lights">
-                        <button class="traffic-light close" @click=${() => this.handleClose()} title="Close"></button>
-                        <button class="traffic-light minimize" @click=${() => this._handleMinimize()} title="Minimize"></button>
-                        <button class="traffic-light maximize" title="Maximize"></button>
-                    </div>
-                    <div class="drag-region"></div>
-                </div>
                 ${this.renderSidebar()}
                 <div class="content">
+                    <div class="top-drag-bar">
+                        <button @click=${this._handleMinimize} title="Minimize" aria-label="Minimize">${icon('minimize', 16)}</button>
+                        <button @click=${() => window.require('electron').ipcRenderer.invoke('window-toggle-size')} title="Maximize or restore" aria-label="Maximize or restore">${icon('expand', 15)}</button>
+                        <button class="close" @click=${this.handleClose} title="Close" aria-label="Close">${icon('close', 17)}</button>
+                    </div>
                     <div class="content-inner">${this.renderCurrentView()}</div>
                 </div>
             </div>

@@ -85,7 +85,8 @@ function buildContextMessage() {
 // Conversation management functions
 function initializeNewSession(profile = null, customPrompt = null) {
     currentSessionId = Date.now().toString();
-    startTransportLog(currentSessionId);
+    // Provider stream events and failures can echo parts of a private prompt.
+    startTransportLog(currentSessionId, { metadataOnly: getPreferences().resume?.profiles.includes(profile) });
     currentTranscription = '';
     groqRequestStartedForTurn = false;
     conversationHistory = [];
@@ -117,7 +118,7 @@ function saveConversationTurn(transcription, aiResponse) {
     };
 
     conversationHistory.push(conversationTurn);
-    console.log('Saved conversation turn:', conversationTurn);
+    console.log('Saved conversation turn:', conversationHistory.length);
 
     // Send to renderer to save in IndexedDB
     sendToRenderer('save-conversation-turn', {
@@ -140,7 +141,7 @@ function saveScreenAnalysis(prompt, response, model) {
     };
 
     screenAnalysisHistory.push(analysisEntry);
-    console.log('Saved screen analysis:', analysisEntry);
+    console.log('Saved screen analysis:', screenAnalysisHistory.length);
 
     // Send to renderer to save
     sendToRenderer('save-screen-analysis', {
@@ -324,11 +325,9 @@ async function sendToGroq(transcription) {
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Groq API error:', response.status, errorText);
+            console.error('Groq API error:', response.status);
             logTransportEvent('groq.text.http_error', {
                 status: response.status,
-                body: errorText,
             });
             sendToRenderer('update-status', `Groq error: ${response.status}`);
             return;
@@ -468,11 +467,9 @@ async function sendImageToGroq(base64Data, prompt) {
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Groq image API error:', response.status, errorText);
+            console.error('Groq image API error:', response.status);
             logTransportEvent('groq.image.http_error', {
                 status: response.status,
-                body: errorText,
             });
             return { success: false, error: `Groq error: ${response.status}` };
         }
@@ -657,13 +654,13 @@ async function initializeGeminiSession(apiKey, customPrompt = '', profile = 'int
     const enabledTools = await getEnabledTools();
     const googleSearchEnabled = enabledTools.some(tool => tool.googleSearch);
 
-    const systemPrompt = getSystemPrompt(profile, customPrompt, googleSearchEnabled);
-    currentSystemPrompt = systemPrompt; // Store for Groq
-
-    // Initialize new conversation session only on first connect
+    // Freeze answer context at session start. Reconnects must keep the same opt-in.
     if (!isReconnect) {
+        currentSystemPrompt = getSystemPrompt(profile, customPrompt, googleSearchEnabled, getPreferences().resume);
         initializeNewSession(profile, customPrompt);
     }
+    // When Groq answers, Gemini Live only transcribes and does not need the resume.
+    const systemPrompt = hasGroqKey() ? getSystemPrompt(profile, customPrompt, googleSearchEnabled) : currentSystemPrompt;
 
     try {
         const session = await client.live.connect({
@@ -674,7 +671,6 @@ async function initializeGeminiSession(apiKey, customPrompt = '', profile = 'int
                     sendToRenderer('update-status', 'Live session connected');
                 },
                 onmessage: function (message) {
-                    console.log('----------------', message);
                     logTransportEvent('gemini.live.message', message);
 
                     // Handle input transcription (what was spoken)
@@ -781,6 +777,7 @@ async function initializeGeminiSession(apiKey, customPrompt = '', profile = 'int
 }
 
 async function attemptReconnect() {
+    const activeSession = sessionParams;
     reconnectAttempts++;
     console.log(`Reconnection attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}`);
 
@@ -793,6 +790,7 @@ async function attemptReconnect() {
 
     // Wait before attempting
     await new Promise(resolve => setTimeout(resolve, RECONNECT_DELAY));
+    if (!activeSession || activeSession !== sessionParams) return false;
 
     try {
         const session = await initializeGeminiSession(
@@ -1027,7 +1025,7 @@ async function sendImageToGeminiHttp(base64Data, prompt) {
             { text: prompt },
         ];
 
-        const instructions = getInterviewInstructions(currentProfile);
+        const instructions = currentSystemPrompt || getInterviewInstructions(currentProfile);
         console.log(`Sending image to ${model} (streaming)...`);
         const response = await ai.models.generateContentStream({
             model: model,
@@ -1080,12 +1078,12 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         if (chatApiSession) return { success: false, error: 'A chat session is already starting or active.' };
         let session;
         try {
-            const { selectedProfile, customPrompt, selectedLanguage } = getPreferences();
+            const { selectedProfile, customPrompt, selectedLanguage, resume } = getPreferences();
             session = createSession({
                 interviewMode: Boolean(getInterviewInstructions(selectedProfile)),
                 transcriptionVocabulary: getTranscriptionVocabulary(selectedProfile, customPrompt),
                 language: selectedLanguage?.split('-')[0],
-                systemPrompt: getSystemPrompt(selectedProfile, customPrompt, false),
+                systemPrompt: getSystemPrompt(selectedProfile, customPrompt, false, resume),
                 sendToRenderer,
                 saveConversationTurn,
                 saveScreenAnalysis,
@@ -1371,6 +1369,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
 
     ipcMain.handle('close-session', async event => {
         listeningPaused = false;
+        currentSystemPrompt = null;
         try {
             stopMacOSAudioCapture();
 

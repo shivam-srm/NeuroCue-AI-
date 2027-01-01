@@ -1,4 +1,28 @@
-import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { html, css, svg, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { unifiedPageStyles } from './sharedPageStyles.js';
+import { icon, profiles, audioInputs, languages } from './dashboard.js';
+
+// Inline vector artwork scales with the window and has no idle animation loop.
+const waves = html`<svg class="waves" viewBox="0 0 680 190" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+        <linearGradient id="spectrum">
+            <stop offset="0%" stop-color="#5679ff" stop-opacity="0"/>
+            <stop offset="28%" stop-color="#5c6cff"/>
+            <stop offset="57%" stop-color="#8a83ff"/>
+            <stop offset="82%" stop-color="#2bdfff"/>
+            <stop offset="100%" stop-color="#3bffc4"/>
+        </linearGradient>
+        <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".75" fill="#a1dfff" opacity=".22"/></pattern>
+    </defs>
+    <rect width="425" height="190" x="255" fill="url(#grid)"/>
+    <g stroke="url(#spectrum)" fill="none" stroke-width="1.25">
+        ${Array.from({ length: 38 }, (_, i) => svg`<path opacity=${.36 + .44 * Math.cos(i / 12) ** 2}
+            d=${`M200 ${135 + i} C300 ${185 - i * 2.8} 335 ${-55 + i * 3.3} 440 ${96 + i * 1.6}
+                S555 ${-58 + i * 3} 632 ${55 + i * 2.5} S726 ${112 + i} 790 20`}/>`)}
+        ${Array.from({ length: 23 }, (_, i) => svg`<path opacity=".32"
+            d=${`M190 105 Q300 ${62 + i * 5} 410 ${125 - i * 2.6} T550 ${124 - i * 1.1} T690 ${70 + i * 4}`}/>`)}
+    </g>
+</svg>`;
 
 function isNvidiaApi(value) {
     return URL.canParse(value) && new URL(value).origin === 'https://integrate.api.nvidia.com';
@@ -23,540 +47,117 @@ const LOCAL_LLM_PRESETS = [
 ];
 
 export class MainView extends LitElement {
-    static styles = css`
-        * {
-            font-family: var(--font);
-            cursor: default;
-            user-select: none;
-            box-sizing: border-box;
+    static styles = [unifiedPageStyles, css`
+        :host { display: block; height: 100%; }
+        .unified-wrap { max-width: 960px; gap: 21px; }
+        .unified-wrap.edit { gap: 15px; }
+        .page-head, .section-head, .group-title, .row, .profile-name, .tag, .plain, .config-tabs, .download-controls {
+            display: flex; align-items: center; gap: 8px;
         }
-
-        :host {
-            min-height: 100%;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: var(--space-xl) var(--space-lg);
+        .page-head, .section-head, .download-controls { justify-content: space-between; }
+        .page-title { margin: 0; }
+        button, summary, select { cursor: pointer; }
+        button { border: none; background: none; color: inherit; font-size: 13px; }
+        button > *, summary * { pointer-events: none; }
+        .plain {
+            padding: 8px 13px; font-weight: 560; border-radius: 9px; border: 1px solid var(--border-strong);
+            background: var(--bg-surface); line-height: 18px;
         }
-
-        .form-wrapper {
-            width: 100%;
-            max-width: 420px;
-            display: flex;
-            flex-direction: column;
-            gap: var(--space-md);
+        .plain:hover, .row:hover, .row:focus-within { background: var(--bg-elevated); }
+        .hero {
+            position: relative; isolation: isolate; border-radius: 18px; overflow: hidden;
+            background: radial-gradient(ellipse at 77% 45%, #26347b, transparent 65%), linear-gradient(116deg,#182449,#111a39 58%, #111e4a);
+            box-shadow: inset 0 0 0 1px #a5c4ff30;
+            padding: clamp(20px, 4.3vh, 35px) clamp(22px, 3.2vw, 38px);
+            color: #fafbff; color-scheme: dark;
         }
-
-        .page-title {
-            font-size: var(--font-size-xl);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-            margin-bottom: var(--space-xs);
-        }
-
-        .page-title .mode-suffix {
-            opacity: 0.5;
-        }
-
-        .page-subtitle {
-            font-size: var(--font-size-sm);
-            color: var(--text-muted);
-            margin-bottom: var(--space-md);
-        }
-
-        /* ── Cloud promo card ── */
-
-        .cloud-promo {
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            padding: 14px 16px;
-            border-radius: var(--radius-md);
-            border: 1px solid rgba(59, 130, 246, 0.45);
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(139, 92, 246, 0.09) 100%);
-            cursor: pointer;
-            transition:
-                border-color 0.2s,
-                background 0.2s;
-        }
-
-        .cloud-promo:hover {
-            border-color: rgba(59, 130, 246, 0.65);
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.16) 0%, rgba(139, 92, 246, 0.12) 100%);
-            box-shadow:
-                0 0 20px rgba(59, 130, 246, 0.15),
-                0 0 40px rgba(139, 92, 246, 0.08);
-        }
-
-        .cloud-promo-glow {
-            position: absolute;
-            top: -40%;
-            right: -20%;
-            width: 120px;
-            height: 120px;
-            background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%);
-            pointer-events: none;
-        }
-
-        .cloud-promo-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .cloud-promo-title {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-        }
-
-        .cloud-promo-arrow {
-            color: var(--accent);
-            font-size: 16px;
-            transition: transform 0.2s;
-        }
-
-        .cloud-promo:hover .cloud-promo-arrow {
-            transform: translateX(2px);
-        }
-
-        .cloud-promo-desc {
-            font-size: var(--font-size-xs);
-            color: var(--text-secondary);
-            line-height: var(--line-height);
-        }
-
-        /* ── Form controls ── */
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: var(--space-xs);
-        }
-
-        .config-section {
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            background: var(--bg-surface);
-            overflow: hidden;
-        }
-
-        .config-summary {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: var(--space-md);
-            padding: 12px 14px;
-            cursor: pointer;
-            list-style: none;
-        }
-
-        .config-summary::-webkit-details-marker {
-            display: none;
-        }
-
-        .config-summary-text {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .config-summary-title {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-medium);
-            color: var(--text-primary);
-        }
-
-        .config-summary-description {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-        }
-
-        .config-chevron {
-            width: 16px;
-            height: 16px;
-            color: var(--text-muted);
-            transition: transform var(--transition);
-        }
-
-        .config-section[open] .config-chevron {
-            transform: rotate(180deg);
-        }
-
-        .config-content {
-            display: flex;
-            flex-direction: column;
-            gap: var(--space-md);
-            padding: 14px;
-            border-top: 1px solid var(--border);
-        }
-
-        .config-note {
-            padding: 10px 12px;
-            border: 1px solid rgba(212, 160, 23, 0.28);
-            border-radius: var(--radius-sm);
-            background: rgba(212, 160, 23, 0.08);
-            color: var(--text-secondary);
-            font-size: var(--font-size-xs);
-            line-height: var(--line-height);
-        }
-
-        .config-checkbox {
-            display: flex;
-            align-items: flex-start;
-            gap: var(--space-sm);
-            cursor: pointer;
-        }
-
-        .config-checkbox input {
-            width: 16px;
-            height: 16px;
-            margin-top: 2px;
-            padding: 0;
-            accent-color: var(--accent);
-            cursor: pointer;
-        }
-
-        .config-checkbox-text {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .form-label {
-            font-size: var(--font-size-xs);
-            font-weight: var(--font-weight-medium);
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        input,
-        select,
-        textarea {
-            background: var(--bg-elevated);
-            color: var(--text-primary);
-            border: 1px solid var(--border);
-            padding: 10px 12px;
-            width: 100%;
-            border-radius: var(--radius-sm);
-            font-size: var(--font-size-sm);
-            font-family: var(--font);
-            transition:
-                border-color var(--transition),
-                box-shadow var(--transition);
-        }
-
-        input:hover:not(:focus),
-        select:hover:not(:focus),
-        textarea:hover:not(:focus) {
-            border-color: var(--text-muted);
-        }
-
-        input:focus,
-        select:focus,
-        textarea:focus {
-            outline: none;
-            border-color: var(--accent);
-            box-shadow: 0 0 0 1px var(--accent);
-        }
-
-        input::placeholder,
-        textarea::placeholder {
-            color: var(--text-muted);
-        }
-
-        input.error {
-            border-color: var(--danger, #ef4444);
-        }
-
-        select {
-            cursor: pointer;
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23999' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-            background-position: right 8px center;
-            background-repeat: no-repeat;
-            background-size: 14px;
-            padding-right: 28px;
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 80px;
-            line-height: var(--line-height);
-        }
-
-        .form-hint {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-        }
-
-        .form-hint a,
-        .form-hint span.link {
-            color: var(--accent);
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .form-hint span.link:hover {
-            text-decoration: underline;
-        }
-
-        .whisper-label-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .whisper-spinner {
-            width: 12px;
-            height: 12px;
-            border: 2px solid var(--border);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: whisper-spin 0.8s linear infinite;
-        }
-
-        @keyframes whisper-spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        /* ── Start button ── */
-
+        .waves { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+        .eyebrow { font-weight: 650; font-size: 11px; letter-spacing: 1.5px; color: #b8c8f9; text-transform: uppercase; }
+        .profile-name { position: relative; width: fit-content; max-width: 86%; margin: 4px 0 20px; font-size: clamp(23px,3.25vw,34px);
+            line-height: 1.2; letter-spacing: -.8px; font-weight: 640; text-shadow: 0 1px 10px #0e1635; }
+        .profile-name svg { opacity: .8; }
+        .profile-name:focus-within, .profile-name:hover { color: #c7ddff; }
         .start-button {
-            position: relative;
-            overflow: hidden;
-            background: #e8e8e8;
-            color: #111111;
-            border: none;
-            padding: 12px var(--space-md);
-            border-radius: var(--radius-sm);
-            font-size: var(--font-size-base);
-            font-weight: var(--font-weight-semibold);
-            cursor: pointer;
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: var(--space-sm);
+            position: relative; display: inline-flex; align-items: center; gap: 9px; overflow: hidden;
+            background: #f5f9ff; color: #13204a; font-size: 14px; font-weight: 650; padding: 12px 15px;
+            border-radius: 10px; box-shadow: 0 4px 18px #050b213b; transition: background .15s ease;
         }
-
-        .start-button canvas.btn-aurora {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
+        .start-button:hover { background: #dae9ff; }
+        .start-button:disabled, button:disabled { opacity: .7; cursor: not-allowed; }
+        .start-button kbd { font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 6px; color: #38486c;
+            border-radius: 5px; background: #e2e9f6; margin-left: 8px; }
+        .start-button progress { position:absolute; bottom:0; left:0; width:100%; height:4px; }
+        .download-controls { font-size: 12px; margin-top: 10px; flex-wrap: wrap; }
+        .setup-title { margin: 0; font-size: 16px; font-weight: 610; letter-spacing: -.25px; }
+        .section-head { margin-bottom: 11px; }
+        .mode-link, .link { color: var(--accent); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+        .mode-link:hover, .link:hover, .download-cancel:hover { text-decoration: underline; }
+        .rows { border: 1px solid var(--border); background: var(--bg-surface); border-radius: 14px; overflow: hidden; }
+        .row { width:100%; text-align:left; padding: 10px 17px; min-height: clamp(50px, 8.7vh, 68px);
+            position: relative; font-size: 13px; gap: 12px; cursor: pointer; }
+        .row + .row { border-top: 1px solid var(--border); }
+        .row > svg:last-child { color: var(--text-muted); }
+        .row .tile { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px;
+            color: var(--tile); background: color-mix(in srgb, var(--tile) 11%, var(--bg-surface)); }
+        .row:nth-child(1) { --tile: light-dark(#5d49c1,#b5a4ff); }
+        .row:nth-child(2) { --tile: light-dark(#00796e,#50dbc3); }
+        .row:nth-child(3) { --tile: light-dark(#1262bf,#74baff); }
+        .row:nth-child(4) { --tile: light-dark(#aa580b,#ffbf77); }
+        .row:nth-child(5) { --tile: light-dark(#b22868,#f69ac7); }
+        .row-label { color: var(--text-primary); font-weight: 540; white-space: nowrap; font-size: 14px; }
+        .row-value { margin-left: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-secondary); }
+        .row > svg, .profile-name > svg { flex: none; }
+        select.native-select { position:absolute; inset:0; width:100%; height:100%; opacity:0; padding:0; }
+        .row:focus-within, .profile-name:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }
+        .tag { color: light-dark(#096453,#6ce4c6); font-size:11px; padding: 3px 8px; border-radius: 6px;
+            background: light-dark(#0cb89a21,#2ae0bc14); font-weight: 600; }
+        .edit .page-head { position: sticky; top: -1px; padding: 5px 0 12px; margin-bottom:-12px; z-index:2; background:var(--bg-app); }
+        .edit .group-title { font-size: 21px; font-weight: 620; letter-spacing: -.4px; }
+        .edit .primary { color: white; background:#425ada; border-color:#5975ff; }
+        .edit .primary:hover { background: #3c4ec5; }
+        .edit .form-group { gap:6px; flex-direction:column; align-items:stretch; }
+        .edit .form-label { font-weight:550; }
+        .edit .provider { flex-direction:row; align-items:center; }
+        .config-body { display:grid; gap:12px; }
+        .config-body[hidden] { display:none; }
+        .config-tabs { gap: 4px; background:var(--bg-surface); border-radius: 10px; padding:4px; border: 1px solid var(--border); }
+        .config-tabs button { flex:1; font-weight:550; padding:9px 5px; border-radius:7px; color:var(--text-muted); }
+        .config-tabs button:hover { background:var(--bg-hover); }
+        .config-tabs button[aria-pressed=true] { color: var(--accent); background:var(--tint); }
+        .form-hint, .config-summary-description { color:var(--text-muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+        .form-hint.verified { color:light-dark(#087465,#72ddc6); }
+        .config-note { background: var(--tint); border-radius:10px; padding: 12px 16px; font-size:13px; line-height:1.5; }
+        [role=alert] { color: light-dark(#912335,#ffacb4); background: #ed344814; padding:10px 13px; border-radius:8px; font-size:13px; }
+        .config-section { border: 1px solid var(--border); border-radius: 12px; background:var(--bg-surface); }
+        .config-summary, .config-checkbox, .whisper-label-row { display:flex; align-items:center; gap:10px; }
+        .config-summary { justify-content:space-between; padding:15px; list-style:none; }
+        .config-summary-text, .config-checkbox-text { display:grid; gap:4px; }
+        .config-summary-title { font-weight:600; font-size:14px; }
+        .config-chevron { width:16px; height:16px; }
+        details[open] .config-chevron { transform:rotate(180deg); }
+        .config-content { display:grid; gap:15px; padding: 0 15px 15px; }
+        .edit input:not([type=checkbox]), .edit select {
+            font-size: 14px; width:100%; min-width:0; color:var(--text-primary); border:1px solid var(--border-strong); border-radius:9px;
+            padding:10px 12px; background:var(--bg-surface); cursor:text; user-select:text;
         }
-
-        .start-button canvas.btn-dither {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-            opacity: 0.1;
-            mix-blend-mode: overlay;
-            pointer-events: none;
-            image-rendering: pixelated;
+        .edit .form-group.provider select { width:min(230px,68%); }
+        .edit select { cursor:pointer; }
+        .edit input.error { border-color:var(--danger); }
+        .edit input:focus, .edit select:focus { outline:2px solid var(--accent); outline-offset:0; }
+        .help-btn { color:var(--text-muted); display:flex; }
+        .help-btn:hover { color:var(--text-primary); }
+        @media (max-height: 620px) {
+            .unified-wrap { gap:14px; }
+            .hero { padding-block:17px; }
+            .row { min-height:44px; padding-block:7px; }
+            .profile-name { margin-bottom:14px; }
+            .unified-wrap.edit, .config-body { gap:10px; }
+            .edit input:not([type=checkbox]), .edit select { padding-block:7px; }
         }
-
-        .start-button .btn-label {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            align-items: center;
-            gap: var(--space-sm);
-        }
-
-        .start-button:hover {
-            opacity: 0.9;
-        }
-
-        .start-button.disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .start-button.disabled:hover {
-            opacity: 0.5;
-        }
-
-        .download-progress-fill {
-            position: absolute;
-            inset: 0 auto 0 0;
-            z-index: 2;
-            width: 0;
-            background: rgba(17, 17, 17, 0.16);
-            transition: width 0.2s ease;
-            pointer-events: none;
-        }
-
-        .download-progress-fill.indeterminate {
-            width: 38%;
-            animation: download-progress-slide 1.2s ease-in-out infinite;
-        }
-
-        .download-controls {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: var(--space-md);
-            margin-top: var(--space-xs);
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-        }
-
-        .download-cancel {
-            flex: none;
-            padding: 0;
-            border: none;
-            background: none;
-            color: var(--danger, #ef4444);
-            font: inherit;
-            cursor: pointer;
-        }
-
-        .download-cancel:hover {
-            text-decoration: underline;
-        }
-
-        @keyframes download-progress-slide {
-            from {
-                transform: translateX(-105%);
-            }
-            to {
-                transform: translateX(270%);
-            }
-        }
-
-        .shortcut-hint {
-            display: inline-flex;
-            align-items: center;
-            gap: 2px;
-            opacity: 0.5;
-            font-family: var(--font-mono);
-        }
-
-        /* ── Divider ── */
-
-        .divider {
-            display: flex;
-            align-items: center;
-            gap: var(--space-md);
-            margin: var(--space-sm) 0;
-        }
-
-        .divider-line {
-            flex: 1;
-            height: 1px;
-            background: var(--border);
-        }
-
-        .divider-text {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            text-transform: lowercase;
-        }
-
-        /* ── Mode switch links ── */
-
-        .mode-links {
-            display: flex;
-            justify-content: center;
-            gap: var(--space-lg);
-        }
-
-        .mode-link {
-            font-size: var(--font-size-sm);
-            color: var(--text-secondary);
-            cursor: pointer;
-            background: none;
-            border: none;
-            padding: 0;
-            transition: color var(--transition);
-        }
-
-        .mode-link:hover {
-            color: var(--text-primary);
-        }
-
-        /* ── Mode option cards ── */
-
-        .mode-cards {
-            display: flex;
-            gap: var(--space-sm);
-        }
-
-        .mode-card {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            padding: 12px 14px;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border);
-            background: var(--bg-elevated);
-            cursor: pointer;
-            transition:
-                border-color 0.2s,
-                background 0.2s;
-        }
-
-        .mode-card:hover {
-            border-color: var(--text-muted);
-            background: var(--bg-hover);
-        }
-
-        .mode-card-title {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-        }
-
-        .mode-card-desc {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            line-height: var(--line-height);
-        }
-
-        /* ── Title row with help ── */
-
-        .title-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: var(--space-xs);
-        }
-
-        .title-row .page-title {
-            margin-bottom: 0;
-        }
-
-        .help-btn {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            padding: 4px;
-            border-radius: var(--radius-sm);
-            transition: color 0.2s;
-            display: flex;
-            align-items: center;
-        }
-
-        .help-btn:hover {
-            color: var(--text-secondary);
-        }
-
-        .help-btn * {
-            pointer-events: none;
+        @media (max-width: 760px) {
+            .row { gap:8px; padding-inline:12px; }
+            .row-value { max-width:44%; }
+            .row-label { font-size:13px; }
         }
 
         .help-dialog-backdrop {
@@ -691,9 +292,16 @@ export class MainView extends LitElement {
             color: var(--warning);
             line-height: var(--line-height);
         }
-    `;
+    `];
 
     static properties = {
+        _loaded: { state: true },
+        _audioMode: { state: true },
+        _editing: { state: true },
+        _configTab: { state: true },
+        selectedLanguage: { type: String },
+        onLanguageChange: { type: Function },
+        onCustomize: { type: Function },
         onStart: { type: Function },
         onExternalLink: { type: Function },
         selectedProfile: { type: String },
@@ -739,6 +347,8 @@ export class MainView extends LitElement {
         this.onCancelDownload = () => {};
 
         this._mode = 'byok';
+        this.selectedLanguage = 'en-US';
+        this._audioMode = 'speaker_only';
         this._token = '';
         this._geminiKey = '';
         this._groqKey = '';
@@ -765,11 +375,6 @@ export class MainView extends LitElement {
         this._useCustomLocalLlmModel = false;
         this._whisperModel = 'tiny.en';
 
-        this._animId = null;
-        this._time = 0;
-        this._mouseX = -1;
-        this._mouseY = -1;
-
         this.boundKeydownHandler = this._handleKeydown.bind(this);
         this._loadFromStorage();
     }
@@ -783,17 +388,21 @@ export class MainView extends LitElement {
             ]);
 
             const storedMode = prefs.providerMode || 'byok';
-            this._mode = storedMode === 'cloud' ? 'byok' : storedMode;
+            this._mode = ['byok', 'openrouter', 'custom-api', 'local'].includes(storedMode) ? storedMode : 'byok';
 
-            if (storedMode === 'cloud') {
+            if (storedMode !== this._mode) {
                 await cheatingDaddy.storage.updatePreference('providerMode', this._mode);
             }
 
             // Load keys
             this._token = creds.cloudToken || '';
             this._customApi = { ...this._customApi, ...creds.customApi };
+            this._audioMode = prefs.audioMode || 'speaker_only';
+            this._asr = { supported: false };
             if (cheatingDaddy.tinyAsrState) {
-                cheatingDaddy.tinyAsrState().then(state => { if (!this._asr.busy) this._asr = state; })
+                this._asr = { checking: true };
+                cheatingDaddy.tinyAsrState()
+                    .then(state => { this._asr = state; })
                     .catch(() => { this._asr = { supported: false }; });
             }
             this._openRouterKey = creds.openRouterApiKey || '';
@@ -814,6 +423,9 @@ export class MainView extends LitElement {
             this.requestUpdate();
         } catch (e) {
             console.error('Error loading MainView storage:', e);
+            this._connectionError = 'Could not load preferences. Reopen Home to try again.';
+        } finally {
+            this._loaded = true;
         }
     }
 
@@ -825,112 +437,6 @@ export class MainView extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         document.removeEventListener('keydown', this.boundKeydownHandler);
-        if (this._animId) cancelAnimationFrame(this._animId);
-    }
-
-    updated(changedProperties) {
-        super.updated(changedProperties);
-        if (changedProperties.has('_mode')) {
-            // Stop old animation when switching modes
-            if (this._animId) {
-                cancelAnimationFrame(this._animId);
-                this._animId = null;
-            }
-        }
-    }
-
-    _initButtonAurora() {
-        const btn = this.shadowRoot.querySelector('.start-button');
-        const aurora = this.shadowRoot.querySelector('canvas.btn-aurora');
-        const dither = this.shadowRoot.querySelector('canvas.btn-dither');
-        if (!aurora || !dither || !btn) return;
-
-        // Mouse tracking
-        this._mouseX = -1;
-        this._mouseY = -1;
-        btn.addEventListener('mousemove', e => {
-            const rect = btn.getBoundingClientRect();
-            this._mouseX = (e.clientX - rect.left) / rect.width;
-            this._mouseY = (e.clientY - rect.top) / rect.height;
-        });
-        btn.addEventListener('mouseleave', () => {
-            this._mouseX = -1;
-            this._mouseY = -1;
-        });
-
-        // Dither
-        const blockSize = 8;
-        const cols = Math.ceil(aurora.offsetWidth / blockSize);
-        const rows = Math.ceil(aurora.offsetHeight / blockSize);
-        dither.width = cols;
-        dither.height = rows;
-        const dCtx = dither.getContext('2d');
-        const img = dCtx.createImageData(cols, rows);
-        for (let i = 0; i < img.data.length; i += 4) {
-            const v = Math.random() > 0.5 ? 255 : 0;
-            img.data[i] = v;
-            img.data[i + 1] = v;
-            img.data[i + 2] = v;
-            img.data[i + 3] = 255;
-        }
-        dCtx.putImageData(img, 0, 0);
-
-        // Aurora
-        const ctx = aurora.getContext('2d');
-        const scale = 0.4;
-        aurora.width = Math.floor(aurora.offsetWidth * scale);
-        aurora.height = Math.floor(aurora.offsetHeight * scale);
-
-        const blobs = [
-            { color: [120, 160, 230], x: 0.1, y: 0.3, vx: 0.25, vy: 0.2, phase: 0 },
-            { color: [150, 120, 220], x: 0.8, y: 0.5, vx: -0.2, vy: 0.25, phase: 1.5 },
-            { color: [200, 140, 210], x: 0.5, y: 0.6, vx: 0.18, vy: -0.22, phase: 3.0 },
-            { color: [100, 190, 190], x: 0.3, y: 0.7, vx: 0.3, vy: 0.15, phase: 4.5 },
-            { color: [220, 170, 130], x: 0.7, y: 0.4, vx: -0.22, vy: -0.25, phase: 6.0 },
-        ];
-
-        const draw = () => {
-            this._time += 0.008;
-            const w = aurora.width;
-            const h = aurora.height;
-            const maxDim = Math.max(w, h);
-
-            ctx.fillStyle = '#f0f0f0';
-            ctx.fillRect(0, 0, w, h);
-
-            const hovering = this._mouseX >= 0;
-
-            for (const blob of blobs) {
-                const t = this._time;
-                const cx = (blob.x + Math.sin(t * blob.vx + blob.phase) * 0.4) * w;
-                const cy = (blob.y + Math.cos(t * blob.vy + blob.phase * 0.7) * 0.4) * h;
-                const r = maxDim * 0.45;
-
-                let boost = 1;
-                if (hovering) {
-                    const dx = cx / w - this._mouseX;
-                    const dy = cy / h - this._mouseY;
-                    const dist = Math.sqrt(dx * dx + dy * dy);
-                    boost = 1 + 2.5 * Math.max(0, 1 - dist / 0.6);
-                }
-
-                const a0 = Math.min(1, 0.18 * boost);
-                const a1 = Math.min(1, 0.08 * boost);
-                const a2 = Math.min(1, 0.02 * boost);
-
-                const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-                grad.addColorStop(0, `rgba(${blob.color[0]}, ${blob.color[1]}, ${blob.color[2]}, ${a0})`);
-                grad.addColorStop(0.3, `rgba(${blob.color[0]}, ${blob.color[1]}, ${blob.color[2]}, ${a1})`);
-                grad.addColorStop(0.6, `rgba(${blob.color[0]}, ${blob.color[1]}, ${blob.color[2]}, ${a2})`);
-                grad.addColorStop(1, `rgba(${blob.color[0]}, ${blob.color[1]}, ${blob.color[2]}, 0)`);
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, w, h);
-            }
-
-            this._animId = requestAnimationFrame(draw);
-        };
-
-        draw();
     }
 
     _handleKeydown(e) {
@@ -939,23 +445,26 @@ export class MainView extends LitElement {
             return;
         }
 
+        if (this._editing && e.key === 'Escape') {
+            this.closeSetup();
+            return;
+        }
         const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
         if ((isMac ? e.metaKey : e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault();
-            this.handleStart();
+            if (!e.repeat) this.handleStart();
         }
     }
 
     // ── Persistence ──
 
-    async _saveMode(mode) {
+    _selectMode(mode) {
         if (this._connecting) return;
         this._connectionError = '';
         this._mode = mode;
+        this._configTab = 'Response';
         this._tokenError = false;
         this._keyError = false;
-        await cheatingDaddy.storage.updatePreference('providerMode', mode);
-        this.requestUpdate();
     }
 
     async _saveToken(val) {
@@ -1055,51 +564,23 @@ export class MainView extends LitElement {
 
     // ── Start ──
 
-    async handleStart() {
-        if (this._connecting || this.isInitializing || this.downloadProgress.active) return;
+    // The OS shortcut and the focused window both use the current Home action.
+    handleStart() {
+        if (!this._loaded || this._editing || this._showLocalHelp || this._connecting) return;
+        this.shadowRoot.querySelector('.start-button')?.click();
+    }
 
-        if (this._mode === 'openrouter' || this._mode === 'custom-api') {
-            this._connecting = true;
-            this._connectionError = '';
-            try {
-                if (this._mode === 'custom-api') {
-                    if (isNvidiaApi(this._customApi.baseUrl)) {
-                        if (!this._customApi.apiKey.trim()) throw new Error('Enter your NVIDIA API key.');
-                        this._updateCustomApi('model', this._customApi.model.trim().toLowerCase());
-                    }
-                    const engine = this._customApi.transcriptionMode;
-                    if (engine !== 'cloud' && !this._asr.installed) throw new Error('Download the TinyASR English model first.');
-                    if (engine === 'hybrid' && (!this._customApi.transcriptionModel.trim() || !this._customApi.transcriptionBaseUrl.trim())) {
-                        throw new Error('Enter a backup transcription model and API URL for Hybrid.');
-                    }
-                    if (engine !== 'tinyasr' && this._customApi.transcriptionApiKey.trim() && !this._customApi.transcriptionBaseUrl.trim()) {
-                        throw new Error('Enter the transcription API base URL for this key.');
-                    }
-                    const saved = await cheatingDaddy.storage.setCredentials({ customApi: this._customApi });
-                    if (!saved.success) throw new Error('Could not save the custom API settings.');
-                }
-                this._connectionError = (await this.onStart()) || '';
-            } catch (error) {
-                this._connectionError = error.message;
-            } finally {
-                this._connecting = false;
-            }
-            return;
+    async _startSession() {
+        if (this._connecting || this._editing || this.isInitializing || this.downloadProgress.active) return;
+        this._connecting = true;
+        this._connectionError = '';
+        try {
+            this._connectionError = (await this.onStart()) || '';
+        } catch (error) {
+            this._connectionError = error.message || 'Could not start the session.';
+        } finally {
+            this._connecting = false;
         }
-
-        if (this._mode === 'byok') {
-            if (!this._geminiKey.trim()) {
-                this._keyError = true;
-                this.requestUpdate();
-                return;
-            }
-        } else if (this._mode === 'local') {
-            if (!this._localLlmModel.trim()) {
-                return;
-            }
-        }
-
-        this.onStart();
     }
 
     triggerApiKeyError() {
@@ -1114,104 +595,23 @@ export class MainView extends LitElement {
 
     // ── Render helpers ──
 
-    _renderStartButton() {
+    _renderStartButton(checkingSpeech, incompatibleLanguage) {
         const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
         const isDownloading = this._mode === 'local' && this.downloadProgress.active;
         const percentage = this.downloadProgress.percentage;
         const hasPercentage = Number.isFinite(percentage);
 
-        const cmdIcon = html`<svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
-            <path
-                d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"
-            />
-        </svg>`;
-        const ctrlIcon = html`<svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
-            <path d="M6 15l6-6 6 6" />
-        </svg>`;
-        const enterIcon = html`<svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
-            <path d="M9 10l-5 5 5 5" />
-            <path d="M20 4v7a4 4 0 0 1-4 4H4" />
-        </svg>`;
-
         return html`
-            <button
-                class="start-button ${this.isInitializing || isDownloading ? 'disabled' : ''}"
-                ?disabled=${this.isInitializing || isDownloading || this._connecting}
-                @click=${this.handleStart}
-            >
-                <canvas class="btn-aurora"></canvas>
-                <canvas class="btn-dither"></canvas>
-                ${
-                    isDownloading
-                        ? html`<span
-                              class="download-progress-fill ${hasPercentage ? '' : 'indeterminate'}"
-                              style=${hasPercentage ? `width: ${percentage}%` : ''}
-                          ></span>`
-                        : ''
-                }
-                <span class="btn-label">
-                    ${isDownloading ? (hasPercentage ? `${percentage}%` : 'Preparing...') : this._connecting ? 'Connecting...' : 'Start Session'}
-                    ${isDownloading ? '' : html`<span class="shortcut-hint">${isMac ? cmdIcon : ctrlIcon}${enterIcon}</span>`}
-                </span>
+            <button class="start-button" ?disabled=${this.isInitializing || isDownloading || this._connecting || checkingSpeech || incompatibleLanguage} @click=${this._startSession}>
+                ${isDownloading ? html`<progress max="100" .value=${hasPercentage ? percentage : 0}></progress>` :
+                    html`<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2a1 1 0 0 1 1.55-.83l9 6a1 1 0 0 1 0 1.66l-9 6A1 1 0 0 1 3 14Z"/></svg>`}
+                ${isDownloading ? (hasPercentage ? percentage + '%' : 'Preparing…') : checkingSpeech ? 'Checking speech…' : this._connecting ? 'Connecting…' : 'Start Session'}
+                ${isDownloading ? '' : html`<kbd>${isMac ? '⌘' : 'Ctrl'} + Enter</kbd>`}
             </button>
-            ${
-                isDownloading
-                    ? html`
-                          <div class="download-controls">
-                              <span>Downloading: ${this.downloadProgress.label || 'Local AI files'}</span>
-                              <button class="download-cancel" @click=${() => this.onCancelDownload()}>Cancel</button>
-                          </div>
-                      `
-                    : ''
-            }
+            ${isDownloading ? html`<div class="download-controls"><span>Downloading ${this.downloadProgress.label || 'Local AI files'}</span>
+                <button class="download-cancel" @click=${this.onCancelDownload}>Cancel</button></div>` : ''}
         `;
     }
-
-    _renderDivider() {
-        return html`
-            <div class="divider">
-                <div class="divider-line"></div>
-                <span class="divider-text">or</span>
-                <div class="divider-line"></div>
-            </div>
-        `;
-    }
-
-    // ── Cloud mode ──
-    // Cloud UI intentionally disabled. Backend cloud wiring is still present in
-    // the codebase, but the renderer no longer exposes this setup path.
-
-    // ── BYOK mode ──
 
     _renderConfigChevron() {
         return html`
@@ -1298,15 +698,6 @@ export class MainView extends LitElement {
                 </div>
             </details>
 
-            ${this._renderStartButton()} ${this._renderDivider()}
-
-            <!-- Cloud promo intentionally removed from the active UI. -->
-
-            <div class="mode-links">
-                <button class="mode-link" @click=${() => this._saveMode('openrouter')}>Use OpenRouter</button>
-                <button class="mode-link" @click=${() => this._saveMode('custom-api')}>Use custom API</button>
-                <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
-            </div>
         `;
     }
 
@@ -1334,7 +725,6 @@ export class MainView extends LitElement {
                     }} />
                 <div class="form-hint">Choose a vision model to include screenshots. Speech is transcribed with Whisper through OpenRouter.</div>
             </div>
-            ${this._renderApiSessionControls()}
         `;
     }
 
@@ -1364,6 +754,7 @@ export class MainView extends LitElement {
         const nvidia = isNvidiaApi(this._customApi.baseUrl);
         const mode = this._customApi.transcriptionMode;
         return html`
+            <div class="config-body" ?hidden=${this._configTab !== 'Response'}>
             <div class="form-group">
                 <label class="form-label" for="custom-url">API base URL</label>
                 <input id="custom-url" type="url" placeholder="http://localhost:1234/v1" .value=${this._customApi.baseUrl}
@@ -1382,15 +773,8 @@ export class MainView extends LitElement {
                 <input id="custom-model" type="text" placeholder="Model ID from your server" .value=${this._customApi.model}
                     @input=${e => this._updateCustomApi('model', e.target.value)} ?disabled=${this._connecting} />
             </div>
-            <details class="config-section">
-                <summary class="config-summary">
-                    <span class="config-summary-text">
-                        <span class="config-summary-title">Analyze Screen</span>
-                        <span class="config-summary-description">${this._customApi.visionModel || 'Use the response model or connect a vision API'}</span>
-                    </span>
-                    ${this._renderConfigChevron()}
-                </summary>
-                <div class="config-content">
+            </div>
+            <div class="config-body" ?hidden=${this._configTab !== 'Screen'}>
                     <div class="form-group">
                         <label class="form-label" for="vision-url">Screen analysis API base URL</label>
                         <input id="vision-url" type="url" placeholder="Use response API" .value=${this._customApi.visionBaseUrl}
@@ -1409,8 +793,8 @@ export class MainView extends LitElement {
                             placeholder=${this._customApi.visionBaseUrl ? 'Required for a separate API' : 'Use response model'}
                             @input=${e => this._updateCustomApi('visionModel', e.target.value)} ?disabled=${this._connecting} />
                     </div>
-                </div>
-            </details>
+            </div>
+            <div class="config-body" ?hidden=${this._configTab !== 'Speech'}>
             <div class="form-group">
                 <label class="form-label" for="speech-engine">Speech recognition</label>
                 <select id="speech-engine" .value=${mode} ?disabled=${this._connecting || this._asr.busy}
@@ -1421,10 +805,11 @@ export class MainView extends LitElement {
                 </select>
                 ${mode !== 'cloud' ? html`
                     <div class="form-hint">${mode === 'hybrid'
-                        ? 'English audio is processed locally. If TinyASR fails, audio goes to your backup transcription API for the rest of this session.'
-                        : 'English audio stays on this PC. If TinyASR fails, audio will not be uploaded.'}
+                        ? 'English audio stays on this PC unless TinyASR fails. Your backup API then receives audio until the session ends.'
+                        : 'English audio stays on this PC, even if TinyASR fails.'}
                         Transcripts go to your response API.</div>
-                    <div class="form-hint" role="status">${this._asr.installed ? '✓ English model verified · TinyASR + Silero VAD'
+                    <div class="form-hint ${this._asr.installed ? 'verified' : ''}" role="status">${this._asr.installed ? '✓ English model verified · TinyASR + Silero VAD'
+                        : this._asr.checking ? 'Checking English speech files…'
                         : this._asr.supported === false ? 'Requires Windows x64.'
                         : this._asr.busy ? 'Downloading and verifying English speech files…'
                         : html`<button type="button" class="mode-link" @click=${this._downloadAsr} ?disabled=${this._connecting}>
@@ -1435,43 +820,26 @@ export class MainView extends LitElement {
             ${mode === 'tinyasr' ? '' : html`
             <div class="form-group">
                 <label class="form-label" for="custom-transcription">${mode === 'hybrid' ? 'Backup model ID' : 'Transcription model ID'}</label>
-                <input id="custom-transcription" type="text" placeholder="Optional" .value=${this._customApi.transcriptionModel}
+                <input id="custom-transcription" type="text" placeholder=${mode === 'hybrid' ? 'whisper-large-v3-turbo' : 'Optional'} .value=${this._customApi.transcriptionModel}
                     @input=${e => this._updateCustomApi('transcriptionModel', e.target.value)} ?disabled=${this._connecting} />
-                <div class="form-hint">For Groq, use whisper-large-v3-turbo. ${mode === 'cloud' ? 'Leave the model blank to turn voice off.' : ''}</div>
+                ${mode === 'cloud' ? html`<div class="form-hint">For Groq, use whisper-large-v3-turbo. Leave the model blank to turn voice off.</div>` : ''}
             </div>
             <div class="form-group">
-                <label class="form-label" for="transcription-url">Transcription API base URL</label>
+                <label class="form-label" for="transcription-url">${mode === 'hybrid' ? 'Backup' : 'Transcription'} API base URL</label>
                 <input id="transcription-url" type="url" placeholder="https://api.groq.com/openai/v1" .value=${this._customApi.transcriptionBaseUrl}
                     @change=${e => this._updateCustomApi('transcriptionBaseUrl', e.target.value)} ?disabled=${this._connecting} />
-                <div class="form-hint">${mode === 'hybrid' ? 'Required for cloud backup.' : 'Leave blank to use the response API and its key for transcription.'}</div>
+                ${mode === 'cloud' ? html`<div class="form-hint">Leave blank to use the response API and its key for transcription.</div>` : ''}
             </div>
             <div class="form-group">
-                <label class="form-label" for="transcription-key">Transcription API key</label>
+                <label class="form-label" for="transcription-key">${mode === 'hybrid' ? 'Backup' : 'Transcription'} API key</label>
                 <input id="transcription-key" type="password" placeholder="Paste your Groq or other transcription key"
                     .value=${this._customApi.transcriptionApiKey} ?disabled=${this._connecting}
                     @input=${e => this._updateCustomApi('transcriptionApiKey', e.target.value)} />
             </div>
             `}
-            ${this._renderApiSessionControls()}
-        `;
-    }
-
-    _renderApiSessionControls() {
-        const custom = this._mode === 'custom-api';
-        return html`
-            ${this._connectionError ? html`<div class="config-note" role="alert">${this._connectionError}</div>` : ''}
-            ${this._renderStartButton()} ${this._renderDivider()}
-            <div class="mode-links">
-                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode('byok')}>Use Gemini or Groq</button>
-                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode(custom ? 'openrouter' : 'custom-api')}>
-                    ${custom ? 'Use OpenRouter' : 'Use custom API'}
-                </button>
-                <button class="mode-link" ?disabled=${this._connecting} @click=${() => this._saveMode('local')}>Use local AI</button>
             </div>
         `;
     }
-
-    // ── Local AI mode ──
 
     _renderLocalMode() {
         return html`
@@ -1485,13 +853,14 @@ export class MainView extends LitElement {
                 </summary>
                 <div class="config-content">
                     <div class="form-group">
-                        <label class="form-label">Model</label>
-                        <select
+                        <label class="form-label" for="local-model">Model</label>
+                        <select id="local-model"
                             .value=${this._useCustomLocalLlmModel ? 'custom' : this._localLlmModel}
                             @change=${event => this._selectLocalLlmModel(event.target.value)}
                         >
-                            ${LOCAL_LLM_PRESETS.map(preset => html`<option value=${preset.value}>${preset.label}</option>`)}
-                            <option value="custom">Custom Hugging Face model or local GGUF…</option>
+                            ${LOCAL_LLM_PRESETS.map(preset => html`<option value=${preset.value}
+                                ?selected=${!this._useCustomLocalLlmModel && preset.value === this._localLlmModel}>${preset.label}</option>`)}
+                            <option value="custom" ?selected=${this._useCustomLocalLlmModel}>Custom Hugging Face model or local GGUF…</option>
                         </select>
                         ${
                             this._useCustomLocalLlmModel
@@ -1534,53 +903,176 @@ export class MainView extends LitElement {
                 </div>
             </details>
 
-            ${this._renderStartButton()} ${this._renderDivider()}
-
-            <!-- Cloud promo intentionally removed from the active UI. -->
-
-            <div class="mode-links">
-                <button class="mode-link" @click=${() => this._saveMode('byok')}>Use own API keys</button>
-                <button class="mode-link" @click=${() => this._saveMode('openrouter')}>Use OpenRouter</button>
-                <button class="mode-link" @click=${() => this._saveMode('custom-api')}>Use custom API</button>
-            </div>
         `;
     }
 
-    // ── Main render ──
+    _openSetup(tab = 'Response') {
+        if (this._connecting || this.downloadProgress.active) return;
+        this._savedMode = this._mode;
+        this._savedApi = this._customApi;
+        this._connectionError = '';
+        this._configTab = tab;
+        this._editing = true;
+        this.updateComplete.then(() => this.shadowRoot.querySelector('.unified-page')?.scrollTo(0, 0));
+    }
+
+    closeSetup() {
+        if (!this._editing || this._connecting) return;
+        this._showLocalHelp = false;
+        this._customApi = this._savedApi;
+        this._mode = this._savedMode;
+        this._connectionError = '';
+        this._editing = false;
+    }
+
+    async _finishSetup() {
+        if (this._connecting || this._asr.busy) return;
+        this._connecting = true;
+        try {
+            if (this._mode === 'custom-api') {
+                if (isNvidiaApi(this._customApi.baseUrl)) {
+                    this._updateCustomApi('model', this._customApi.model.trim().toLowerCase());
+                }
+                const result = await cheatingDaddy.storage.setCredentials({ customApi: this._customApi });
+                if (!result.success) throw new Error('Could not save connection settings.');
+                this._savedApi = this._customApi;
+            } else {
+                this._customApi = this._savedApi;
+            }
+            if (this._mode !== this._savedMode) {
+                const result = await cheatingDaddy.storage.updatePreference('providerMode', this._mode);
+                if (!result.success) throw new Error('Could not save provider.');
+            }
+            this._connectionError = '';
+            this._editing = false;
+        } catch (error) {
+            this._connectionError = error.message || 'Could not save connection settings.';
+        } finally {
+            this._connecting = false;
+        }
+    }
+
+    _renderSetup() {
+        const custom = this._mode === 'custom-api';
+        const local = this._mode === 'local';
+        const providers = { 'custom-api': 'Custom API', byok: 'Gemini & Groq', openrouter: 'OpenRouter', local: 'Local AI' };
+        return html`
+            <div class="page-head">
+                <button class="group-title" @click=${this.closeSetup} title="Back to Home" aria-label="Back to Home">${icon('back', 20)} AI connection</button>
+                <button class="plain primary" @click=${this._finishSetup} ?disabled=${this._asr.busy || this._connecting}>
+                    ${icon('check', 16)} ${custom ? 'Save' : 'Done'}
+                </button>
+            </div>
+            ${this._connectionError ? html`<div role="alert">${this._connectionError}</div>` : ''}
+            <div class="form-group provider">
+                <div class="group-title">
+                    <label class="form-label" for="provider">Provider</label>
+                    ${local ? html`<button class="help-btn" @click=${this._openLocalHelp} aria-label="Local AI help">${icon('help')}</button>` : ''}
+                </div>
+                <select id="provider" .value=${this._mode} ?disabled=${this._connecting || this._asr.busy}
+                    @change=${e => this._selectMode(e.target.value)}>
+                    ${Object.entries(providers).map(([key, label]) => html`<option value=${key} ?selected=${key === this._mode}>${label}</option>`)}
+                </select>
+            </div>
+            ${custom ? html`<div class="config-tabs" role="group" aria-label="API settings">
+                ${['Response', 'Speech', 'Screen'].map(tab => html`
+                    <button aria-pressed=${this._configTab === tab} @click=${() => { this._configTab = tab; }}>${tab}</button>`)}
+            </div>${this._renderCustomApiMode()}` : ''}
+            ${this._mode === 'byok' ? this._renderByokMode() : ''}
+            ${this._mode === 'openrouter' ? this._renderOpenRouterMode() : ''}
+            ${local ? this._renderLocalMode() : ''}
+        `;
+    }
+
+    _select(label, choices, value, handler) {
+        return html`<select class="native-select" aria-label=${label} @change=${handler} ?disabled=${this._connecting}
+            .value=${value}>${choices.map(item => html`<option value=${item.value} ?selected=${value === item.value}>${item.name}</option>`)}</select>`;
+    }
+
+    _renderHome() {
+        const api = this._customApi;
+        const custom = this._mode === 'custom-api';
+        const engine = custom ? api.transcriptionMode : 'cloud';
+        const screenOnly = custom && engine === 'cloud' && api.visionBaseUrl.trim()
+            && !api.baseUrl.trim() && !api.apiKey.trim() && !api.model.trim() && !api.transcriptionModel.trim();
+        const needScreen = custom && api.visionBaseUrl.trim() && !api.visionModel.trim();
+        const route = {
+            'custom-api': [screenOnly ? 'Screen only' : api.model, api.transcriptionModel.trim() || 'Off'],
+            openrouter: [this._openRouterModel, 'Whisper via OpenRouter'],
+            byok: [this._groqKey ? this._groqModel : this._geminiLiveModel, 'Gemini Live'],
+            local: [this._localLlmModel, 'Whisper · ' + this._whisperModel],
+        }[this._mode];
+        const model = route[0]?.trim().split('/').pop().replace(/^nemotron-([\d.]+)-lightning-30b-a3b$/i, 'Nemotron $1 Lightning 30B A3B');
+        const missing = !model || (this._mode === 'byok' && !this._geminiKey.trim()) ||
+            (custom && !screenOnly && (!api.baseUrl.trim() || (isNvidiaApi(api.baseUrl) && !api.apiKey.trim()))) ||
+            (this._mode === 'openrouter' && !this._openRouterKey.trim());
+        const checkingSpeech = engine !== 'cloud' && (this._asr.checking || this._asr.busy);
+        const incompatibleLanguage = engine !== 'cloud' && !this.selectedLanguage.startsWith('en');
+        const needSpeech = (engine !== 'cloud' && !checkingSpeech && !this._asr.installed) ||
+            (engine === 'hybrid' && (!api.transcriptionModel.trim() || !api.transcriptionBaseUrl.trim())) ||
+            (custom && engine !== 'tinyasr' && api.transcriptionApiKey.trim() && !api.transcriptionBaseUrl.trim());
+        const speech = needSpeech ? 'Finish setup' : engine === 'cloud' ? route[1] : checkingSpeech ? 'Checking…' : 'TinyASR';
+        const setupTab = missing ? 'Response' : needSpeech ? 'Speech' : needScreen ? 'Screen' : null;
+        const lang = languages.find(l => l.value === this.selectedLanguage)?.name || this.selectedLanguage;
+        const audio = audioInputs.find(a => a.value === this._audioMode)?.name;
+        const label = (name, title) => html`<span class="tile">${icon(name)}</span><span class="row-label">${title}</span>`;
+        const profile = profiles.find(p => p.value === this.selectedProfile)?.name || 'Job Interview';
+        return html`
+            <div class="page-head">
+                <h2 class="page-title">Home</h2>
+                <button class="plain" @click=${() => this._openSetup()}>${icon('customize', 16)} AI connection</button>
+            </div>
+            <section class="hero">
+                ${waves}
+                <div class="eyebrow">Session profile</div>
+                <label class="profile-name">${profile} ${icon('down', 21)}
+                    ${this._select('Session profile', profiles, this.selectedProfile, this._handleProfileChange)}
+                </label>
+                ${setupTab ? html`<button class="start-button" @click=${() => this._openSetup(setupTab)}>
+                    ${missing ? 'Set up AI' : needSpeech ? 'Set up speech' : 'Set up screen'} ${icon('next', 16)}</button>`
+                    : this._renderStartButton(checkingSpeech, incompatibleLanguage)}
+            </section>
+            ${this._connectionError ? html`<div role="alert">${this._connectionError}</div>` : ''}
+            ${incompatibleLanguage ? html`<div role="alert">
+                TinyASR needs English. Change the speech language below or select Cloud in Speech.</div>` : ''}
+            <section>
+                <div class="section-head">
+                    <h3 class="setup-title">Session setup</h3>
+                    <button class="mode-link" @click=${this.onCustomize}>${icon('pen', 15)} Edit instructions</button>
+                </div>
+                <div class="rows">
+                    <button class="row" title=${route[0] || 'Choose a model'} @click=${() => this._openSetup()}>
+                        ${label('model', 'Response model')}<span class="row-value">${missing ? 'Set up connection' : model}</span>${icon('next', 15)}
+                    </button>
+                    <button class="row" @click=${() => this._openSetup('Speech')}>
+                        ${label('speech', 'Transcription')}<span class="row-value">${speech}</span>
+                        ${engine !== 'cloud' ? html`<span class="tag">${engine === 'hybrid' ? 'Hybrid' : 'Local'}</span>` : ''}${icon('next', 15)}
+                    </button>
+                    <label class="row">${label('speaker', 'Audio source')}<span class="row-value">${audio}</span>${icon('down', 15)}
+                        ${this._select('Audio source', audioInputs, this._audioMode, async e => {
+                            const source = e.target.value;
+                            const saved = await cheatingDaddy.storage.updatePreference('audioMode', source);
+                            if (saved.success) this._audioMode = source;
+                            else this._connectionError = 'Could not save audio source.';
+                        })}
+                    </label>
+                    <label class="row">${label('globe', 'Speech language')}<span class="row-value">${lang}</span>${icon('down', 15)}
+                        ${this._select('Speech language', languages, this.selectedLanguage, e => this.onLanguageChange(e.target.value))}
+                    </label>
+                    ${custom ? html`<button class="row" title=${api.visionModel || 'Screen analysis'} @click=${() => this._openSetup('Screen')}>
+                        ${label('screen', 'Screen analysis')}
+                        <span class="row-value">${needScreen ? 'Finish setup' : api.visionModel.trim().split('/').pop() || 'Use response model'}</span>
+                        ${icon('next', 15)}
+                    </button>` : ''}
+                </div>
+            </section>`;
+    }
 
     render() {
-        const modeLabel = { openrouter: 'OpenRouter', 'custom-api': 'Custom API', byok: 'BYOK' }[this._mode];
-        const helpIcon = html`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-            <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0m9 5v.01" />
-                <path d="M12 13.5a1.5 1.5 0 0 1 1-1.5a2.6 2.6 0 1 0-3-4" />
-            </g>
-        </svg>`;
-        const closeIcon = html`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-            <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
-        </svg>`;
-
-        return html`
-            <div class="form-wrapper">
-                ${
-                    this._mode === 'local'
-                        ? html`
-                              <div class="title-row">
-                                  <div class="page-title">NeuroCue AI <span class="mode-suffix">Local AI</span></div>
-                                  <button class="help-btn" @click=${this._openLocalHelp} aria-label="Open Local AI help">${helpIcon}</button>
-                              </div>
-                          `
-                        : html`<div class="page-title">NeuroCue AI <span class="mode-suffix">${modeLabel}</span></div>`
-                }
-                <div class="page-subtitle">${this._mode === 'custom-api' ? 'Connect an OpenAI-compatible server' : this._mode === 'local' ? 'Run models locally on your machine' : 'Bring your own API keys'}</div>
-
-                <!-- Cloud mode render branch intentionally disabled. -->
-                ${this._mode === 'byok' ? this._renderByokMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
-                ${this._mode === 'openrouter' ? this._renderOpenRouterMode() : ''}
-                ${this._mode === 'custom-api' ? this._renderCustomApiMode() : ''}
-            </div>
-            ${this._mode === 'local' && this._showLocalHelp ? this._renderLocalHelp(closeIcon) : ''}
-        `;
+        return html`<div class="unified-page"><div class="unified-wrap ${this._editing ? 'edit' : ''}">
+            ${!this._loaded ? html`<div class="muted" role="status">Loading settings…</div>` : this._editing ? this._renderSetup() : this._renderHome()}
+        </div></div>
+        ${this._mode === 'local' && this._showLocalHelp ? this._renderLocalHelp(icon('close')) : ''}`;
     }
 
     _renderLocalHelp(closeIcon) {
@@ -1631,7 +1123,7 @@ export class MainView extends LitElement {
                             <div class="help-section-title">Computer hanging or slow?</div>
                             <div class="help-section-text">
                                 Running models locally uses a lot of RAM and CPU. If your computer slows down or freezes, it's likely the LLM. Switch
-                                back to BYOK mode if you want to use a hosted provider instead.
+                                to Gemini &amp; Groq to use a hosted provider.
                             </div>
                         </div>
 
@@ -1639,10 +1131,10 @@ export class MainView extends LitElement {
                             class="help-cloud-btn"
                             @click=${() => {
                                 this._closeLocalHelp();
-                                this._saveMode('byok');
+                                this._selectMode('byok');
                             }}
                         >
-                            Switch to BYOK
+                            Switch to Gemini &amp; Groq
                         </button>
                     </div>
                 </section>

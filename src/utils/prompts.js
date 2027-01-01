@@ -1,3 +1,5 @@
+const { resumeContext } = require('./resume-context');
+
 const interviewOutput = `Always answer entirely in English, including headings and code comments, even when the question or custom instructions request another language.
 Answer general and technical questions directly from your knowledge. Never require a resume or candidate background to explain a concept or solve a problem. Use any supplied context when relevant.
 For a screenshot, first show **Question on screen** and the visible task in English. If the task is unreadable or missing, request a clearer view and stop.
@@ -215,7 +217,7 @@ Provide direct exam answers in **markdown format**. Include the question text, t
     },
 };
 
-function buildSystemPrompt(promptParts, customPrompt = '', googleSearchEnabled = true) {
+function buildSystemPrompt(promptParts, customPrompt = '', googleSearchEnabled = true, reference = '') {
     const sections = [promptParts.intro, '\n\n', promptParts.formatRequirements];
 
     // Only add search usage section if Google Search is enabled
@@ -224,6 +226,7 @@ function buildSystemPrompt(promptParts, customPrompt = '', googleSearchEnabled =
     }
 
     sections.push('\n\n', promptParts.content);
+    if (reference) sections.push('\n\n', reference);
     if (customPrompt?.trim()) {
         sections.push('\n\nUser-provided context\n-----\n', customPrompt, '\n-----');
     }
@@ -241,9 +244,10 @@ function getTranscriptionVocabulary(profile, customPrompt = '') {
     return 'Technical interview. Vocabulary: ' + (selected.length ? selected.join(', ') : 'API, SQL, RAG, LLM') + '.';
 }
 
-function getSystemPrompt(profile, customPrompt = '', googleSearchEnabled = true) {
-    const promptParts = profilePrompts[profile] || profilePrompts.interview;
-    return buildSystemPrompt(promptParts, customPrompt, googleSearchEnabled);
+function getSystemPrompt(profile, customPrompt = '', googleSearchEnabled = true, resume = null) {
+    const knownProfile = Object.hasOwn(profilePrompts, profile);
+    const promptParts = knownProfile ? profilePrompts[profile] : profilePrompts.interview;
+    return buildSystemPrompt(promptParts, customPrompt, googleSearchEnabled, knownProfile ? resumeContext(profile, resume) : '');
 }
 
 function getInterviewInstructions(profile = 'interview') {

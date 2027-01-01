@@ -10,7 +10,12 @@ module.exports = {
     },
     packagerConfig: {
         asar: true,
-        ignore: [/^\/out(\/|$)/, /^\/native(\/|$)/],
+        ignore: [
+            /^\/(out|native|docs|test|scripts)(\/|$)/,
+            // The resume importer uses the browser build and its text worker only.
+            /^\/node_modules\/@napi-rs\/canvas(?:-|\/|$)/,
+            /^\/node_modules\/pdfjs-dist\/(?!(?:package\.json|LICENSE|build(?:\/pdf(?:\.worker)?\.min\.mjs)?)$)/,
+        ],
         extraResource: [
             './src/assets/SystemAudioDump',
             ...(windowsAsr ? ['./out/asr/release/neurocue-asr.exe', './native/tinyasr/NOTICE.txt', './native/tinyasr/TinyASR-LICENSE.txt'] : []),

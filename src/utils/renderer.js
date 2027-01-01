@@ -706,6 +706,10 @@ const theme = {
         const root = document.documentElement;
 
         // New design tokens (used by components)
+        const light = themeName === 'light' || themeName === 'sepia';
+        root.style.setProperty('--dashboard-bg', themeName === 'dark' ? '#0c101b' : colors.background);
+        root.style.setProperty('--dashboard-scheme', light ? 'light' : 'dark');
+        root.style.setProperty('--dashboard-accent', light ? '#3455cc' : themeName === 'dark' ? '#91abff' : colors.btnPrimaryBg);
         root.style.setProperty('--text-primary', colors.text);
         root.style.setProperty('--text-secondary', colors.textSecondary);
         root.style.setProperty('--text-muted', colors.textMuted);

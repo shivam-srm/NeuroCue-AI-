@@ -22,23 +22,31 @@ NeuroCue AI is an open-source desktop assistant for live conversations and study
 
 ## How a session works
 
-1. **Choose a provider** on the home screen.
+1. Open **Home → AI connection** and choose a provider.
    - **Gemini or Groq:** enter your Gemini API key. A Groq key is optional; when it is not configured, Gemini is used for answers.
    - **OpenRouter:** enter an OpenRouter API key and choose a response model. Audio transcription uses OpenRouter's Whisper model.
    - **Custom API:** enter an OpenAI-compatible server URL, model ID, and any required key. Configure a separate transcription service if needed.
    - **Local AI:** choose a language model and Whisper model. NeuroCue AI downloads the required runner and model files the first time.
-2. **Add context** in Customize, such as a prompt, notes, or a profile.
+2. Save the connection, then open **Customize AI** to choose a session profile and add instructions. The instructions are shared across profiles and save as you type.
 3. **Start a session** and choose the screen/audio sources the app requests. Grant operating-system permissions when prompted.
 4. **Review suggestions** in the assistant window. Use the configured keyboard shortcut (by default, `Ctrl+Enter` on Windows or `Cmd+Enter` on macOS) to send a manual prompt.
 5. **End the session** when finished. Review or delete saved conversations from History.
 
 Hosted services receive the data needed for their role. Local AI processes session content on the computer after its models are downloaded. Keep your local configuration files private because they include credentials.
 
+## Use a resume for personalized answers
+
+In **Customize AI**, choose a profile and open **Resume**. Import a text-based PDF, DOCX or TXT file up to 5 MB, or paste text. Review the extracted text before saving. If a scan has no selectable text, paste it manually. Keep the relevant experience, projects and skills within 12,000 characters.
+
+The app saves the reviewed text in local preferences. Remove contact details or confidential information before saving. Enable it only for the profiles that need it. At the next session, the selected answer model receives that text as reference material. Hosted providers can receive the text even with local speech recognition. A model can make mistakes, so check suggested claims against your experience.
+
+Disable the resume for a profile to stop using it there, or remove it to clear the saved copy. Previous answers can still contain details from the resume. You can delete those sessions in **History**. If you previously pasted a resume into shared instructions, clear it there separately.
+
 ## Hybrid transcription on Windows x64
 
-1. Choose **Custom API** and configure the response API. Select English and **Speaker Only (Interviewer)** in Customize to listen to the remote side of the call.
-2. Under **Speech recognition**, select **Hybrid**. Download the English model and speech detector once (about 34 MiB). NeuroCue verifies both files and stores them under `%LOCALAPPDATA%\NeuroCue AI\models\tinyasr-v10`.
-3. Enter the backup transcription model, URL and key. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`. Start a session to save the selection.
+1. On **Home**, select English and **Speaker only** to listen to the remote side of the call. In **AI connection**, choose **Custom API** and configure the response API.
+2. In **Speech**, select **Hybrid**. Download the English model and speech detector once (about 34 MiB). NeuroCue verifies both files and stores them under `%LOCALAPPDATA%\NeuroCue AI\models\tinyasr-v10`.
+3. Enter the backup transcription model, URL and key. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`. Click **Save** to return to Home.
 
 **TinyASR** in the status line means audio is processed on this PC. Preview words may change while someone speaks. Only a final transcript goes to the response API. If the local worker fails to start or stops responding, **Cloud backup** indicates the affected utterance and subsequent speech will go to the configured transcription API. Start a new session to retry TinyASR.
 
@@ -86,7 +94,7 @@ npm run make
 5. Build the distributable with `npm run package` or `npm run make` when validating packaging.
 6. Submit a pull request with a concise description, test results, and any platform-specific limitations.
 
-Tests use Node's built-in test runner. `npm run lint` checks JavaScript syntax, relative imports and renderer assets.
+Tests use Node's built-in test runner. `npm run lint` checks JavaScript syntax, relative imports and renderer assets. Run `npm run test:dashboard` on a desktop to exercise the dashboard and resume imports in a hidden Electron window with isolated test settings.
 
 ## Project layout
 

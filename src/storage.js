@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { normalizeResume } = require('./utils/resume-context');
 
 const CONFIG_VERSION = 1;
 
@@ -24,6 +25,7 @@ const DEFAULT_CREDENTIALS = {
 
 const DEFAULT_PREFERENCES = {
     customPrompt: '',
+    resume: null,
     providerMode: 'byok',
     selectedProfile: 'interview',
     selectedLanguage: 'en-US',
@@ -211,6 +213,7 @@ function setGroqApiKey(groqApiKey) {
 function getPreferences() {
     const saved = readJsonFile(getPreferencesPath(), {});
     const preferences = { ...DEFAULT_PREFERENCES, ...saved };
+    preferences.resume = normalizeResume(preferences.resume);
     const legacyWhisperModels = {
         'Xenova/whisper-tiny': 'tiny.en',
         'Xenova/whisper-base': 'base.en',
@@ -222,15 +225,18 @@ function getPreferences() {
 }
 
 function setPreferences(preferences) {
+    if (preferences.resume != null) {
+        const resume = normalizeResume(preferences.resume);
+        if (!resume || resume.text !== preferences.resume.text) return false;
+    }
     const current = getPreferences();
     const updated = { ...current, ...preferences };
+    updated.resume = normalizeResume(updated.resume);
     return writeJsonFile(getPreferencesPath(), updated);
 }
 
 function updatePreference(key, value) {
-    const preferences = getPreferences();
-    preferences[key] = value;
-    return writeJsonFile(getPreferencesPath(), preferences);
+    return setPreferences({ [key]: value });
 }
 
 // ============ KEYBINDS ============

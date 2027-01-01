@@ -325,10 +325,10 @@ export class OnboardingView extends LitElement {
         return html`
             <div class="slide">
                 <div class="slide-title">Add context</div>
-                <div class="slide-text">Paste your resume or any info the AI should know. You can skip this and add it later.</div>
+                <div class="slide-text">Add optional instructions for all profiles. To share a resume with specific profiles, use Customize AI after setup.</div>
                 <textarea
                     class="context-input"
-                    placeholder="Resume, job description, notes..."
+                    placeholder="Preferred answer style, goals or notes…"
                     .value=${this.contextText}
                     @input=${this.handleContextInput}
                 ></textarea>

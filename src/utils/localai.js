@@ -3,6 +3,7 @@ const { readStreamingResponse } = require('./chat-stream');
 const fs = require('fs');
 const path = require('path');
 const { getSystemPrompt } = require('./prompts');
+const { getPreferences } = require('../storage');
 const { sendToRenderer, initializeNewSession, saveConversationTurn } = require('./gemini');
 const {
     ensureNativeBinary,
@@ -171,8 +172,7 @@ async function requestLlama(messages, onText) {
     });
 
     if (!response.ok || !response.body) {
-        const errorText = await response.text();
-        throw new Error(`Llama server returned HTTP ${response.status}: ${errorText}`);
+        throw new Error(`Llama server returned HTTP ${response.status}`);
     }
 
     return readStreamingResponse(response, onText);
@@ -370,7 +370,7 @@ async function initializeLocalSession(model, whisperModel, profile, customPrompt
         closeLocalSession();
         initializationController = new AbortController();
         llamaCacheSnapshot = getDirectoryEntries(path.join(getModelsDirectory(), 'llama'));
-        currentSystemPrompt = getSystemPrompt(profile, customPrompt, false);
+        currentSystemPrompt = getSystemPrompt(profile, customPrompt, false, getPreferences().resume);
         llamaModel = model;
 
         const nativeFiles = await prepareNativeFiles(model, whisperModel, initializationController.signal);

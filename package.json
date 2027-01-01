@@ -1,7 +1,7 @@
 {
     "name": "neurocue-ai",
     "productName": "NeuroCue AI",
-    "version": "0.9.3",
+    "version": "0.9.4",
     "description": "Open-source desktop AI assistant for live conversations with screen and audio context.",
     "main": "src/index.js",
     "scripts": {
@@ -13,7 +13,8 @@
         "publish": "electron-forge publish",
         "lint": "node scripts/check.js",
         "prepackage": "npm run lint && npm test",
-        "premake": "npm run lint && npm test"
+        "premake": "npm run lint && npm test",
+        "test:dashboard": "node scripts/check-dashboard.js"
     },
     "keywords": [
         "neurocue-ai",
@@ -34,6 +35,8 @@
     "dependencies": {
         "@google/genai": "^1.2.0",
         "electron-squirrel-startup": "^1.0.1",
+        "fflate": "0.8.4",
+        "pdfjs-dist": "6.5.438",
         "ws": "^8.19.0"
     },
     "devDependencies": {

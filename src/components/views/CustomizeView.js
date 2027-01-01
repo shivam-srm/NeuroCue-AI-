@@ -1,6 +1,8 @@
 import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
 import { unifiedPageStyles } from './sharedPageStyles.js';
 
+import { profiles, languages, responseFontSize } from './dashboard.js';
+
 export class CustomizeView extends LitElement {
     static styles = [
         unifiedPageStyles,
@@ -9,55 +11,12 @@ export class CustomizeView extends LitElement {
                 border-color: var(--danger);
             }
 
-            .warning-callout {
-                position: relative;
-                margin-top: 4px;
-                padding: 8px 12px;
-                border: 1px solid var(--danger);
-                border-radius: var(--radius-sm);
-                color: var(--danger);
-                font-size: var(--font-size-xs);
-                line-height: 1.4;
-                background: rgba(239, 68, 68, 0.06);
-            }
-
-            .warning-callout::before {
-                content: '';
-                position: absolute;
-                top: -6px;
-                left: 16px;
-                width: 10px;
-                height: 10px;
-                background: var(--bg-surface);
-                border-top: 1px solid var(--danger);
-                border-left: 1px solid var(--danger);
-                transform: rotate(45deg);
-            }
-
-            .toggle-row {
-                display: flex;
-                align-items: center;
-                gap: var(--space-sm);
-                padding: var(--space-sm);
-                border: 1px solid var(--border);
-                border-radius: var(--radius-sm);
-                background: var(--bg-elevated);
-            }
-
-            .toggle-input {
-                width: 14px;
-                height: 14px;
-                accent-color: var(--text-primary);
-                cursor: pointer;
-            }
-
-            .toggle-label {
-                color: var(--text-primary);
-                font-size: var(--font-size-sm);
-                cursor: pointer;
-                user-select: none;
-            }
-
+            .unified-wrap { gap:19px; }
+            .form-grid { gap:20px; }
+            .surface-title { margin-bottom:17px; }
+            .surface + .surface { margin-top:0; }
+            .form-help { line-height:1.6; }
+            .switcher { margin-top:-6px; }
             .slider-wrap {
                 display: flex;
                 flex-direction: column;
@@ -99,7 +58,7 @@ export class CustomizeView extends LitElement {
                 width: 14px;
                 height: 14px;
                 border-radius: 50%;
-                background: var(--text-primary);
+                background: var(--accent);
                 border: none;
             }
 
@@ -107,7 +66,7 @@ export class CustomizeView extends LitElement {
                 width: 14px;
                 height: 14px;
                 border-radius: 50%;
-                background: var(--text-primary);
+                background: var(--accent);
                 border: none;
             }
 
@@ -184,6 +143,7 @@ export class CustomizeView extends LitElement {
         googleSearchEnabled: { type: Boolean },
         backgroundTransparency: { type: Number },
         fontSize: { type: Number },
+        _section: { state: true },
         theme: { type: String },
         onProfileChange: { type: Function },
         onLanguageChange: { type: Function },
@@ -212,10 +172,11 @@ export class CustomizeView extends LitElement {
         this.clearStatusMessage = '';
         this.clearStatusType = '';
         this.backgroundTransparency = 0.8;
-        this.fontSize = 20;
+        this.fontSize = 15;
         this.audioMode = 'speaker_only';
         this.customPrompt = '';
         this.theme = 'dark';
+        this._section = 'Capture';
         this._loadFromStorage();
     }
 
@@ -228,7 +189,7 @@ export class CustomizeView extends LitElement {
             const [prefs, keybinds] = await Promise.all([cheatingDaddy.storage.getPreferences(), cheatingDaddy.storage.getKeybinds()]);
             this.googleSearchEnabled = prefs.googleSearchEnabled ?? true;
             this.backgroundTransparency = prefs.backgroundTransparency ?? 0.8;
-            this.fontSize = prefs.fontSize ?? 20;
+            this.fontSize = responseFontSize(prefs.fontSize);
             this.audioMode = prefs.audioMode ?? 'speaker_only';
             this.customPrompt = prefs.customPrompt ?? '';
             this.theme = prefs.theme ?? 'dark';
@@ -243,52 +204,8 @@ export class CustomizeView extends LitElement {
         }
     }
 
-    getProfiles() {
-        return [
-            { value: 'interview', name: 'Job Interview' },
-            { value: 'fullstack-ai', name: 'Full-stack & AI Engineer' },
-            { value: 'sales', name: 'Sales Call' },
-            { value: 'meeting', name: 'Business Meeting' },
-            { value: 'presentation', name: 'Presentation' },
-            { value: 'negotiation', name: 'Negotiation' },
-            { value: 'exam', name: 'Exam Assistant' },
-        ];
-    }
-
-    getLanguages() {
-        return [
-            { value: 'en-US', name: 'English (US)' },
-            { value: 'en-GB', name: 'English (UK)' },
-            { value: 'en-AU', name: 'English (Australia)' },
-            { value: 'en-IN', name: 'English (India)' },
-            { value: 'de-DE', name: 'German (Germany)' },
-            { value: 'es-US', name: 'Spanish (US)' },
-            { value: 'es-ES', name: 'Spanish (Spain)' },
-            { value: 'fr-FR', name: 'French (France)' },
-            { value: 'fr-CA', name: 'French (Canada)' },
-            { value: 'hi-IN', name: 'Hindi (India)' },
-            { value: 'pt-BR', name: 'Portuguese (Brazil)' },
-            { value: 'ar-XA', name: 'Arabic (Generic)' },
-            { value: 'id-ID', name: 'Indonesian (Indonesia)' },
-            { value: 'it-IT', name: 'Italian (Italy)' },
-            { value: 'ja-JP', name: 'Japanese (Japan)' },
-            { value: 'tr-TR', name: 'Turkish (Turkey)' },
-            { value: 'vi-VN', name: 'Vietnamese (Vietnam)' },
-            { value: 'bn-IN', name: 'Bengali (India)' },
-            { value: 'gu-IN', name: 'Gujarati (India)' },
-            { value: 'kn-IN', name: 'Kannada (India)' },
-            { value: 'ml-IN', name: 'Malayalam (India)' },
-            { value: 'mr-IN', name: 'Marathi (India)' },
-            { value: 'ta-IN', name: 'Tamil (India)' },
-            { value: 'te-IN', name: 'Telugu (India)' },
-            { value: 'nl-NL', name: 'Dutch (Netherlands)' },
-            { value: 'ko-KR', name: 'Korean (South Korea)' },
-            { value: 'cmn-CN', name: 'Mandarin Chinese (China)' },
-            { value: 'pl-PL', name: 'Polish (Poland)' },
-            { value: 'ru-RU', name: 'Russian (Russia)' },
-            { value: 'th-TH', name: 'Thai (Thailand)' },
-        ];
-    }
+    getProfiles() { return profiles; }
+    getLanguages() { return languages; }
 
     getDefaultKeybinds() {
         const isMac = cheatingDaddy.isMacOS || navigator.platform.includes('Mac');
@@ -482,18 +399,20 @@ export class CustomizeView extends LitElement {
             // Restore all preferences to defaults
             const defaults = {
                 customPrompt: '',
+                resume: null,
                 selectedProfile: 'interview',
                 selectedLanguage: 'en-US',
                 selectedScreenshotInterval: '5',
                 selectedImageQuality: 'medium',
                 audioMode: 'speaker_only',
-                fontSize: 20,
+                fontSize: 15,
                 backgroundTransparency: 0.8,
                 googleSearchEnabled: false,
                 theme: 'dark',
             };
             for (const [key, value] of Object.entries(defaults)) {
-                await cheatingDaddy.storage.updatePreference(key, value);
+                const result = await cheatingDaddy.storage.updatePreference(key, value);
+                if (!result?.success) throw new Error('Could not reset ' + key);
             }
 
             // Restore keybinds
@@ -571,22 +490,22 @@ export class CustomizeView extends LitElement {
     renderAudioSection() {
         return html`
             <section class="surface">
-                <div class="surface-title">Audio Input</div>
+                <div class="surface-title">Audio & screen</div>
                 <div class="form-grid">
                     <div class="form-group">
-                        <label class="form-label">Audio Mode</label>
-                        <select class="control" .value=${this.audioMode} @change=${this.handleAudioModeSelect}>
+                        <label class="form-label" for="source">Audio source</label>
+                        <select id="source" class="control" .value=${this.audioMode} @change=${this.handleAudioModeSelect}>
                             <option value="speaker_only">Speaker Only (Interviewer)</option>
                             <option value="mic_only">Microphone Only (Me)</option>
                             <option value="both">Both Speaker and Microphone</option>
                         </select>
                     </div>
-                    ${this.audioMode !== 'speaker_only' ? html`
-                        <div class="warning-callout">May cause unexpected behavior. Only change this if you know what you're doing.</div>
-                    ` : ''}
+                    <div class="form-help">${this.audioMode === 'speaker_only' ? 'Captures the audio playing on this device. Your microphone stays off.'
+                        : this.audioMode === 'both' ? 'Captures both sides of the conversation. Use headphones to reduce echo.'
+                        : 'Captures your microphone only. Other participants will not be transcribed.'}</div>
                     <div class="form-group">
-                        <label class="form-label">Image Quality</label>
-                        <select class="control" .value=${this.selectedImageQuality} @change=${this.handleImageQualitySelect}>
+                        <label class="form-label" for="quality">Screenshot quality</label>
+                        <select id="quality" class="control" .value=${this.selectedImageQuality} @change=${this.handleImageQualitySelect}>
                             <option value="high">High Quality</option>
                             <option value="medium">Medium Quality</option>
                             <option value="low">Low Quality</option>
@@ -603,9 +522,9 @@ export class CustomizeView extends LitElement {
                 <div class="surface-title">Language</div>
                 <div class="form-grid">
                     <div class="form-group">
-                        <label class="form-label">Speech Language</label>
-                        <select class="control" .value=${this.selectedLanguage} @change=${this.handleLanguageSelect}>
-                            ${this.getLanguages().map(language => html`<option value=${language.value}>${language.name}</option>`)}
+                        <label class="form-label" for="language">Speech language</label>
+                        <select id="language" class="control" .value=${this.selectedLanguage} @change=${this.handleLanguageSelect}>
+                            ${this.getLanguages().map(language => html`<option value=${language.value} ?selected=${language.value === this.selectedLanguage}>${language.name}</option>`)}
                         </select>
                     </div>
                 </div>
@@ -619,19 +538,19 @@ export class CustomizeView extends LitElement {
                 <div class="surface-title">Appearance</div>
                 <div class="form-grid">
                     <div class="form-group">
-                        <label class="form-label">Theme</label>
-                        <select class="control" .value=${this.theme} @change=${this.handleThemeChange}>
-                            ${this.getThemes().map(theme => html`<option value=${theme.value}>${theme.name}</option>`)}
+                        <label class="form-label" for="theme">Theme</label>
+                        <select id="theme" class="control" .value=${this.theme} @change=${this.handleThemeChange}>
+                            ${this.getThemes().map(theme => html`<option value=${theme.value} ?selected=${theme.value === this.theme}>${theme.name}</option>`)}
                         </select>
                     </div>
                     <div class="form-group slider-wrap">
                         <div class="slider-header">
-                            <label class="form-label">Background Transparency</label>
+                            <label class="form-label" for="opacity">Background opacity</label>
                             <span class="slider-value">${Math.round(this.backgroundTransparency * 100)}%</span>
                         </div>
                         <input
                             class="slider-input"
-                            type="range"
+                            type="range" id="opacity"
                             min="0"
                             max="1"
                             step="0.01"
@@ -641,12 +560,12 @@ export class CustomizeView extends LitElement {
                     </div>
                     <div class="form-group slider-wrap">
                         <div class="slider-header">
-                            <label class="form-label">Response Font Size</label>
+                            <label class="form-label" for="text-size">Response font size</label>
                             <span class="slider-value">${this.fontSize}px</span>
                         </div>
                         <input
                             class="slider-input"
-                            type="range"
+                            type="range" id="text-size"
                             min="12"
                             max="32"
                             step="1"
@@ -668,7 +587,7 @@ export class CustomizeView extends LitElement {
                         <span class="keybind-name">${action.name}</span>
                         <input
                             type="text"
-                            class="control keybind-input"
+                            class="control keybind-input" aria-label=${action.name}
                             .value=${this.keybinds[action.key]}
                             data-action=${action.key}
                             @keydown=${this.handleKeybindInput}
@@ -688,6 +607,7 @@ export class CustomizeView extends LitElement {
         return html`
             <section class="surface danger-surface">
                 <div class="surface-title danger">Privacy and Data</div>
+                <div class="surface-subtitle">Restoring settings also removes your saved resume and custom instructions.</div>
                 <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap;">
                     <button class="danger-button" @click=${this.restoreAllSettings} ?disabled=${this.isRestoring}>
                         ${this.isRestoring ? 'Restoring...' : 'Restore all settings'}
@@ -707,12 +627,15 @@ export class CustomizeView extends LitElement {
         return html`
             <div class="unified-page">
                 <div class="unified-wrap">
-                    <div class="page-title">Settings</div>
-                    ${this.renderAudioSection()}
-                    ${this.renderLanguageSection()}
-                    ${this.renderAppearanceSection()}
-                    ${this.renderKeyboardSection()}
-                    ${this.renderPrivacySection()}
+                    <h2 class="page-title">Settings</h2>
+                    <div class="switcher" role="group" aria-label="Settings categories">
+                        ${['Capture', 'Appearance', 'Shortcuts', 'Privacy'].map(name => html`
+                            <button aria-pressed=${this._section === name} @click=${() => { this._section = name; }}>${name}</button>`)}
+                    </div>
+                    ${this._section === 'Capture' ? html`${this.renderAudioSection()} ${this.renderLanguageSection()}` : ''}
+                    ${this._section === 'Appearance' ? this.renderAppearanceSection() : ''}
+                    ${this._section === 'Shortcuts' ? this.renderKeyboardSection() : ''}
+                    ${this._section === 'Privacy' ? this.renderPrivacySection() : ''}
                 </div>
             </div>
         `;

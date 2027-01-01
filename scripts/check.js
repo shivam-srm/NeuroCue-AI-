@@ -3,10 +3,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
-const files = ['forge.config.js', ...['src', 'test', 'scripts'].flatMap(dir =>
+const files = ['forge.config.js', ...['src', 'test', 'scripts', 'docs'].flatMap(dir =>
     fs.readdirSync(dir, { recursive: true }).filter(name => name.endsWith('.js')).map(name => path.join(dir, name))
 )];
 const html = fs.readFileSync('src/index.html', 'utf8');
+const site = fs.readFileSync('docs/index.html', 'utf8');
+for (const [, attr, value] of site.matchAll(/\b(src|href|data-image)="([^"]+)"/g)) {
+    if (value.startsWith('#')) assert.ok(site.includes(`id="${value.slice(1)}"`), 'Missing page anchor ' + value);
+    else if (!value.startsWith('https://')) {
+        const asset = attr === 'data-image' ? value + '.png' : value;
+        assert.ok(fs.existsSync(path.join('docs', asset)), 'Missing website asset ' + asset);
+    }
+}
 for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     assert.ok(fs.existsSync(path.join('src', ref)), 'Missing renderer asset ' + ref);
 }
@@ -23,4 +31,4 @@ for (const file of files) {
         require.resolve(path.resolve(path.dirname(file), ref));
     }
 }
-console.log('Checked ' + files.length + ' JavaScript files, relative imports and renderer assets.');
+console.log('Checked ' + files.length + ' JavaScript files, relative imports, renderer assets and download page links.');

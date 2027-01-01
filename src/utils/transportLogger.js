@@ -5,9 +5,11 @@ const { getConfigDir } = require('../storage');
 let logStream = null;
 let isFirstEvent = true;
 let currentLogPath = null;
+let metadataOnly = false;
 
-function startTransportLog(sessionId) {
+function startTransportLog(sessionId, options = {}) {
     closeTransportLog();
+    metadataOnly = Boolean(options.metadataOnly);
 
     const logsDirectory = path.join(getConfigDir(), 'logs');
     fs.mkdirSync(logsDirectory, { recursive: true });
@@ -33,7 +35,7 @@ function logTransportEvent(type, data) {
         const event = {
             timestamp: Date.now(),
             type,
-            data,
+            data: metadataOnly ? {} : data,
         };
         const prefix = isFirstEvent ? '' : ',\n';
         logStream.write(prefix + JSON.stringify(event));
