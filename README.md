@@ -32,7 +32,19 @@ NeuroCue AI is an open-source desktop assistant for live conversations and study
 4. **Review suggestions** in the assistant window. Use the configured keyboard shortcut (by default, `Ctrl+Enter` on Windows or `Cmd+Enter` on macOS) to send a manual prompt.
 5. **End the session** when finished. Review or delete saved conversations from History.
 
-The exact data path depends on the selected provider. With a hosted provider, audio, prompts, and any submitted screenshots are sent to that provider. Local AI processes session content on the computer after its model files have been downloaded. Credentials and preferences are stored in the user's local NeuroCue AI configuration files; do not share those files.
+Hosted services receive the data needed for their role. Local AI processes session content on the computer after its models are downloaded. Keep your local configuration files private because they include credentials.
+
+## Hybrid transcription on Windows x64
+
+1. Choose **Custom API** and configure the response API. Select English and **Speaker Only (Interviewer)** in Customize to listen to the remote side of the call.
+2. Under **Speech recognition**, select **Hybrid**. Download the English model and speech detector once (about 34 MiB). NeuroCue verifies both files and stores them under `%LOCALAPPDATA%\NeuroCue AI\models\tinyasr-v10`.
+3. Enter the backup transcription model, URL and key. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`. Start a session to save the selection.
+
+**TinyASR** in the status line means audio is processed on this PC. Preview words may change while someone speaks. Only a final transcript goes to the response API. If the local worker fails to start or stops responding, **Cloud backup** indicates the affected utterance and subsequent speech will go to the configured transcription API. Start a new session to retry TinyASR.
+
+Select **TinyASR · local transcription only** to prevent audio fallback. This still sends transcripts to the response API. **Cloud** keeps the original transcription flow. Other languages currently require Cloud.
+
+The [TinyASR library and models](https://github.com/dkaraush/tinyasr) use Apache 2.0. See [third-party notices](native/tinyasr/NOTICE.txt) for Silero VAD.
 
 ## Requirements
 
@@ -49,6 +61,8 @@ cd NeuroCue-AI-
 npm install
 npm start
 ```
+
+For TinyASR development on Windows x64, install Rust stable with the MSVC toolchain and Visual Studio C++ build tools, then run `npm run build:asr` before starting the app. Windows x64 packaging runs this step automatically. The script fetches pinned Rust sources into `out/asr-source`. Model downloads are separate.
 
 The first launch in Local AI mode may download model and native-runner files. A network connection is required for those downloads and for hosted-provider modes.
 
@@ -72,7 +86,7 @@ npm run make
 5. Build the distributable with `npm run package` or `npm run make` when validating packaging.
 6. Submit a pull request with a concise description, test results, and any platform-specific limitations.
 
-Tests use Node's built-in test runner. `npm run lint` is currently a placeholder; no lint configuration is included.
+Tests use Node's built-in test runner. `npm run lint` checks JavaScript syntax, relative imports and renderer assets.
 
 ## Project layout
 

@@ -781,6 +781,8 @@ const cheatingDaddy = {
     // Core functionality
     initializeGemini,
     initializeCustomApi: () => ipcRenderer.invoke('initialize-custom-api'),
+    tinyAsrState: () => ipcRenderer.invoke('tinyasr-state'),
+    installTinyAsr: () => ipcRenderer.invoke('tinyasr-install'),
     initializeOpenRouter: () => ipcRenderer.invoke('initialize-openrouter'),
     initializeCloud,
     initializeLocal,

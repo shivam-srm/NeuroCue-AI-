@@ -1096,7 +1096,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
             initializeNewSession(selectedProfile, customPrompt);
             currentProviderMode = 'chat-api';
             sendToRenderer('update-status', session.audioEnabled ? 'Listening...' : 'Ready');
-            return { success: true, audioEnabled: session.audioEnabled, screenOnly: session.screenOnly };
+            return { success: true, audioEnabled: session.audioEnabled, screenOnly: session.screenOnly, asrStatus: session.asrStatus };
         } catch (error) {
             session?.close();
             if (chatApiSession === session) chatApiSession = null;
@@ -1112,6 +1112,15 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         return createOpenRouterSession({ ...options, apiKey: apiKey.trim(), model: model.trim() });
     }));
 
+    const tinyasr = require('./tinyasr');
+    ipcMain.handle('tinyasr-state', () => tinyasr.modelState());
+    ipcMain.handle('tinyasr-install', async () => {
+        try {
+            return await tinyasr.downloadModels();
+        } catch (error) {
+            return { supported: true, installed: false, error: error.message };
+        }
+    });
     ipcMain.handle('initialize-custom-api', () => initializeChatApi(options =>
         createCustomApiSession({ ...options, connection: getCredentials().customApi })
     ));

@@ -252,6 +252,8 @@ export class AssistantView extends LitElement {
         snapshot: { state: true },
         crop: { state: true },
         pendingQuestion: { state: true },
+        asrStatus: { type: String },
+        speechPreview: { state: true },
         speakerActive: { state: true },
         micActive: { state: true },
         notice: { state: true },
@@ -271,9 +273,12 @@ export class AssistantView extends LitElement {
         this.collapsed = false;
         this.isAnalyzing = false;
         this.captureWindow = null;
+        this.speechPreview = {};
         this.ipc = window.require?.('electron').ipcRenderer;
         this.shortcuts = {
             'pending-question': (_, text) => { this.pendingQuestion = text; },
+            'asr-status': (_, label) => { this.asrStatus = label; },
+            'speech-preview': (_, { source, text }) => { this.speechPreview = { ...this.speechPreview, [source]: text }; },
             'speech-activity': (_, { source, active }) => {
                 if (source === 'speaker') this.speakerActive = active;
                 if (source === 'microphone') this.micActive = active;
@@ -649,7 +654,7 @@ export class AssistantView extends LitElement {
                 <div class="status">
                     ${this.audioEnabled && !this.paused ? html`<span class="wave ${this.speakerActive || this.micActive ? 'live' : ''}">
                         <i></i><i></i><i></i><i></i></span>` : icon('monitor', 14)}
-                    <span class="message" role="status">${this.statusMessage}</span>
+                    <span class="message" role="status">${this.asrStatus ? this.asrStatus + ' · ' : ''}${this.statusMessage}</span>
                     ${this.responses.length > 1 ? html`<nav class="pager" aria-label="Answer history">
                         <button class="icon" aria-label="Previous answer" @click=${() => this.navigate(-1)}
                             ?disabled=${this.currentResponseIndex <= 0}>${icon('left')}</button>
@@ -658,6 +663,8 @@ export class AssistantView extends LitElement {
                             ?disabled=${this.currentResponseIndex >= this.responses.length - 1}>${icon('right')}</button>
                     </nav>` : ''}
                 </div>
+                ${!this.paused && this.speechPreview.speaker ? html`<div class="pending preview-speaker">Speaker · ${this.speechPreview.speaker}…</div>` : ''}
+                ${!this.paused && this.speechPreview.microphone ? html`<div class="pending preview-mic">Mic · ${this.speechPreview.microphone}…</div>` : ''}
                 ${this.pendingQuestion ? html`<div class="pending" aria-live="polite">${this.pendingQuestion}</div>` : ''}
                 ${this.renderTool()}
                 ${this.notice ? html`<div role="alert" class="notice">${this.notice}</div>` : ''}

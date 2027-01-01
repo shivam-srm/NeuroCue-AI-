@@ -506,6 +506,7 @@ export class CheatingDaddyApp extends LitElement {
 
         let audioEnabled = true;
         this.screenOnly = false;
+        this.asrStatus = '';
         this.statusText = '';
         this._awaitingNewResponse = false;
         if (providerMode === 'cloud') {
@@ -531,6 +532,7 @@ export class CheatingDaddyApp extends LitElement {
             if (!result.success) return result.error;
             audioEnabled = result.audioEnabled;
             this.screenOnly = result.screenOnly;
+            this.asrStatus = result.asrStatus;
         } else if (providerMode === 'local') {
             const success = await cheatingDaddy.initializeLocal(this.selectedProfile);
             if (!success) {
@@ -715,6 +717,7 @@ export class CheatingDaddyApp extends LitElement {
                 return html`
                     <assistant-view
                         .screenOnly=${this.screenOnly}
+                        .asrStatus=${this.asrStatus}
                         .audioEnabled=${this.isRecording}
                         .elapsed=${this.getElapsedTime()}
                         .status=${this.statusText}

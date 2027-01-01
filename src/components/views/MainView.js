@@ -708,6 +708,7 @@ export class MainView extends LitElement {
         _geminiKey: { state: true },
         _groqKey: { state: true },
         _customApi: { state: true },
+        _asr: { state: true },
         _openRouterKey: { state: true },
         _openRouterModel: { state: true },
         _connectionError: { state: true },
@@ -741,7 +742,9 @@ export class MainView extends LitElement {
         this._token = '';
         this._geminiKey = '';
         this._groqKey = '';
+        this._asr = {};
         this._customApi = {
+            transcriptionMode: 'cloud',
             baseUrl: '', model: '', apiKey: '',
             visionBaseUrl: '', visionModel: '', visionApiKey: '',
             transcriptionModel: '', transcriptionBaseUrl: '', transcriptionApiKey: '',
@@ -789,6 +792,10 @@ export class MainView extends LitElement {
             // Load keys
             this._token = creds.cloudToken || '';
             this._customApi = { ...this._customApi, ...creds.customApi };
+            if (cheatingDaddy.tinyAsrState) {
+                cheatingDaddy.tinyAsrState().then(state => { if (!this._asr.busy) this._asr = state; })
+                    .catch(() => { this._asr = { supported: false }; });
+            }
             this._openRouterKey = creds.openRouterApiKey || '';
             this._openRouterModel = config.openRouterModel || '';
             this._geminiKey = (await cheatingDaddy.storage.getApiKey().catch(() => '')) || '';
@@ -1060,7 +1067,12 @@ export class MainView extends LitElement {
                         if (!this._customApi.apiKey.trim()) throw new Error('Enter your NVIDIA API key.');
                         this._updateCustomApi('model', this._customApi.model.trim().toLowerCase());
                     }
-                    if (this._customApi.transcriptionApiKey.trim() && !this._customApi.transcriptionBaseUrl.trim()) {
+                    const engine = this._customApi.transcriptionMode;
+                    if (engine !== 'cloud' && !this._asr.installed) throw new Error('Download the TinyASR English model first.');
+                    if (engine === 'hybrid' && (!this._customApi.transcriptionModel.trim() || !this._customApi.transcriptionBaseUrl.trim())) {
+                        throw new Error('Enter a backup transcription model and API URL for Hybrid.');
+                    }
+                    if (engine !== 'tinyasr' && this._customApi.transcriptionApiKey.trim() && !this._customApi.transcriptionBaseUrl.trim()) {
                         throw new Error('Enter the transcription API base URL for this key.');
                     }
                     const saved = await cheatingDaddy.storage.setCredentials({ customApi: this._customApi });
@@ -1338,8 +1350,19 @@ export class MainView extends LitElement {
         this._connectionError = '';
     }
 
+    async _downloadAsr() {
+        this._asr = { supported: true, busy: true };
+        this._connectionError = '';
+        try {
+            this._asr = await cheatingDaddy.installTinyAsr();
+        } catch (error) {
+            this._asr = { supported: true, error: error.message };
+        }
+    }
+
     _renderCustomApiMode() {
         const nvidia = isNvidiaApi(this._customApi.baseUrl);
+        const mode = this._customApi.transcriptionMode;
         return html`
             <div class="form-group">
                 <label class="form-label" for="custom-url">API base URL</label>
@@ -1389,16 +1412,38 @@ export class MainView extends LitElement {
                 </div>
             </details>
             <div class="form-group">
-                <label class="form-label" for="custom-transcription">Transcription model ID</label>
+                <label class="form-label" for="speech-engine">Speech recognition</label>
+                <select id="speech-engine" .value=${mode} ?disabled=${this._connecting || this._asr.busy}
+                    @change=${e => this._updateCustomApi('transcriptionMode', e.target.value)}>
+                    <option value="cloud">Cloud · configured API</option>
+                    <option value="hybrid" ?disabled=${this._asr.supported === false}>Hybrid · TinyASR + cloud backup</option>
+                    <option value="tinyasr" ?disabled=${this._asr.supported === false}>TinyASR · local transcription only</option>
+                </select>
+                ${mode !== 'cloud' ? html`
+                    <div class="form-hint">${mode === 'hybrid'
+                        ? 'English audio is processed locally. If TinyASR fails, audio goes to your backup transcription API for the rest of this session.'
+                        : 'English audio stays on this PC. If TinyASR fails, audio will not be uploaded.'}
+                        Transcripts go to your response API.</div>
+                    <div class="form-hint" role="status">${this._asr.installed ? '✓ English model verified · TinyASR + Silero VAD'
+                        : this._asr.supported === false ? 'Requires Windows x64.'
+                        : this._asr.busy ? 'Downloading and verifying English speech files…'
+                        : html`<button type="button" class="mode-link" @click=${this._downloadAsr} ?disabled=${this._connecting}>
+                            Download English model + VAD (34 MiB)</button>`}</div>
+                    ${this._asr.error ? html`<div role="alert">${this._asr.error}</div>` : ''}
+                ` : ''}
+            </div>
+            ${mode === 'tinyasr' ? '' : html`
+            <div class="form-group">
+                <label class="form-label" for="custom-transcription">${mode === 'hybrid' ? 'Backup model ID' : 'Transcription model ID'}</label>
                 <input id="custom-transcription" type="text" placeholder="Optional" .value=${this._customApi.transcriptionModel}
                     @input=${e => this._updateCustomApi('transcriptionModel', e.target.value)} ?disabled=${this._connecting} />
-                <div class="form-hint">For Groq, use whisper-large-v3-turbo. Leave the model blank to turn voice off.</div>
+                <div class="form-hint">For Groq, use whisper-large-v3-turbo. ${mode === 'cloud' ? 'Leave the model blank to turn voice off.' : ''}</div>
             </div>
             <div class="form-group">
                 <label class="form-label" for="transcription-url">Transcription API base URL</label>
                 <input id="transcription-url" type="url" placeholder="https://api.groq.com/openai/v1" .value=${this._customApi.transcriptionBaseUrl}
                     @change=${e => this._updateCustomApi('transcriptionBaseUrl', e.target.value)} ?disabled=${this._connecting} />
-                <div class="form-hint">Leave blank to use the response API and its key for transcription.</div>
+                <div class="form-hint">${mode === 'hybrid' ? 'Required for cloud backup.' : 'Leave blank to use the response API and its key for transcription.'}</div>
             </div>
             <div class="form-group">
                 <label class="form-label" for="transcription-key">Transcription API key</label>
@@ -1406,6 +1451,7 @@ export class MainView extends LitElement {
                     .value=${this._customApi.transcriptionApiKey} ?disabled=${this._connecting}
                     @input=${e => this._updateCustomApi('transcriptionApiKey', e.target.value)} />
             </div>
+            `}
             ${this._renderApiSessionControls()}
         `;
     }

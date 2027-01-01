@@ -1,11 +1,12 @@
 {
     "name": "neurocue-ai",
     "productName": "NeuroCue AI",
-    "version": "0.9.2",
+    "version": "0.9.3",
     "description": "Open-source desktop AI assistant for live conversations with screen and audio context.",
     "main": "src/index.js",
     "scripts": {
         "test": "node --test",
+        "build:asr": "node scripts/build-asr.js",
         "start": "electron-forge start",
         "package": "electron-forge package",
         "make": "electron-forge make",

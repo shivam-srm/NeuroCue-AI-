@@ -1,10 +1,20 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
+const windowsAsr = process.platform === 'win32' && process.arch === 'x64';
 
 module.exports = {
+    hooks: {
+        prePackage: async () => {
+            if (windowsAsr) require('node:child_process').execFileSync('node', ['scripts/build-asr.js'], { stdio: 'inherit' });
+        },
+    },
     packagerConfig: {
         asar: true,
-        extraResource: ['./src/assets/SystemAudioDump'],
+        ignore: [/^\/out(\/|$)/, /^\/native(\/|$)/],
+        extraResource: [
+            './src/assets/SystemAudioDump',
+            ...(windowsAsr ? ['./out/asr/release/neurocue-asr.exe', './native/tinyasr/NOTICE.txt', './native/tinyasr/TinyASR-LICENSE.txt'] : []),
+        ],
         name: 'NeuroCue AI',
         icon: 'src/assets/logo',
         // use `security find-identity -v -p codesigning` to find your identity

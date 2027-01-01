@@ -1,0 +1,13 @@
+[package]
+name = "neurocue-asr"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tinyasr = { path = "../../out/asr-source" }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = "thin"

@@ -2,6 +2,7 @@ const { createWavBuffer, calculateRms } = require('../audioUtils');
 const { readStreamingResponse } = require('./chat-stream');
 const { getInterviewInstructions } = require('./prompts');
 const screenReader = require('./windows-ocr');
+const tinyasr = require('./tinyasr');
 const { setTimeout: delay } = require('node:timers/promises');
 
 const NVIDIA_HOST = 'integrate.api.nvidia.com';
@@ -48,13 +49,14 @@ function nvidiaError(status, keyField) {
 }
 
 // Capture supplies 100 ms frames of mono 24 kHz PCM. Keep each source independent.
-function createSpeechBuffer(onSpeech, startThreshold, silenceLimit, onActivity) {
+function createSpeechBuffer(onSpeech, startThreshold, silenceLimit, onActivity, openLocal) {
     let frames = [];
     let leadIn = [];
     let silentFrames = 0;
     let voicedFrames = 0;
     let lastVoiceAt;
-    return frame => {
+    let local;
+    function feed(frame) {
         if (frame.length !== 4800) return;
         const threshold = frames.length ? startThreshold / 2 : startThreshold;
         if (calculateRms(frame) > threshold) {
@@ -75,17 +77,28 @@ function createSpeechBuffer(onSpeech, startThreshold, silenceLimit, onActivity) 
             silentFrames++;
         }
         frames.push(frame);
+        if (local) local.push(frame);
+        else if (voicedFrames === 2 && openLocal) {
+            local = openLocal();
+            if (local) for (const buffered of frames) local.push(buffered);
+        }
         if (silentFrames >= silenceLimit || frames.length >= 300) {
             const speech = frames.slice(0, frames.length - silentFrames);
             frames = [];
             silentFrames = 0;
             if (voicedFrames >= 2) {
                 onActivity(false);
-                onSpeech(Buffer.concat(speech), lastVoiceAt);
+                onSpeech(Buffer.concat(speech), lastVoiceAt, local);
+                local = undefined;
             }
             voicedFrames = 0;
         }
+    }
+    feed.discard = () => {
+        local?.discard();
+        if (voicedFrames >= 2) onActivity(false);
     };
+    return feed;
 }
 
 // ASR often omits punctuation. Recognize common spoken questions and interview tasks early.
@@ -99,9 +112,12 @@ function isInterviewQuestion(text) {
 function createChatApiSession({
     apiKey, model, language, systemPrompt, sendToRenderer, saveConversationTurn, saveScreenAnalysis,
     baseUrl, providerName, transcriptionModel, transcriptionEndpoint, transcriptionVocabulary, visionModel = model, visionEndpoint,
-    isOpenRouter = false, interviewMode = false, screenOnly = false,
+    isOpenRouter = false, interviewMode = false, screenOnly = false, transcriptionMode = 'cloud',
 }) {
     const controller = new AbortController();
+    const local = transcriptionMode !== 'cloud' ? tinyasr.createEngine() : null;
+    const audioEnabled = Boolean(local || transcriptionModel);
+    let localFailed = false;
     const history = [];
     let pendingSpeech = [];
     let pending = Promise.resolve();
@@ -359,7 +375,7 @@ ${text}`);
         if (history.length > 20) history.splice(0, 2);
         if (image) saveScreenAnalysis(prompt, text, responseModel);
         else saveConversationTurn(question, text);
-        sendToRenderer('update-status', transcriptionModel ? 'Listening...' : 'Ready');
+        sendToRenderer('update-status', audioEnabled ? 'Listening...' : 'Ready');
         return { success: true, text, model: responseModel };
     }
 
@@ -385,15 +401,30 @@ ${text}`);
         return text;
     }
 
-    function onSpeech(pcm, lastVoiceAt) {
+    function onSpeech(pcm, lastVoiceAt, turn) {
         // Reserve an answer slot before starting transcription. Transcribe clips in order,
         // while the previous answer is streaming, without starting work for dropped clips.
         if (queued >= 5) {
+            turn?.discard();
             sendToRenderer('update-status', providerName + ' is busy. Try again when the current responses finish.');
             return;
         }
         const id = ++nextTurn;
-        const transcript = speechJobs.then(() => transcribe(pcm)).then(text => {
+        // Flush synchronously before another frame can start a new turn on this channel.
+        const result = turn?.finish().then(text => ({ text }), error => ({ error }));
+        const transcript = speechJobs.then(async () => {
+            controller.signal.throwIfAborted();
+            if (result) {
+                const { text, error } = await result;
+                controller.signal.throwIfAborted();
+                if (!error) return text;
+                if (transcriptionMode !== 'hybrid') throw error;
+                localFailed = true;
+                sendToRenderer('asr-status', 'Cloud backup');
+                sendToRenderer('update-status', 'TinyASR stopped. Using cloud transcription…');
+            }
+            return transcribe(pcm);
+        }).then(text => {
             if (typeof text === 'string' && isInterviewQuestion(text)) prioritize(id);
             return text;
         });
@@ -403,22 +434,60 @@ ${text}`);
             const text = await transcript;
             controller.signal.throwIfAborted();
             if (text?.trim()) return answer(text.trim(), undefined, true, id, lastVoiceAt);
-            sendToRenderer('update-status', transcriptionModel ? 'Listening...' : 'Ready');
+            sendToRenderer('update-status', audioEnabled ? 'Listening...' : 'Ready');
             return { success: true };
         });
     }
 
     const silenceLimit = interviewMode ? 3 : 6;
     function audioChannel(source, threshold) {
-        return createSpeechBuffer(onSpeech, threshold, silenceLimit, active => sendToRenderer('speech-activity', { source, active }));
+        let latest;
+        const preview = text => sendToRenderer('speech-preview', { source, text });
+        function open() {
+            if (localFailed) return;
+            sendToRenderer('asr-status', 'TinyASR');
+            const id = Symbol();
+            latest = id;
+            let previous = [];
+            const turn = local.open(source, text => {
+                if (latest !== id || controller.signal.aborted) return;
+                const words = text.split(/\s+/);
+                let count = 0;
+                while (count < words.length && previous[count] === words[count]) count++;
+                previous = words;
+                preview(words.slice(0, count).join(' '));
+            });
+            function clear() {
+                if (latest !== id) return;
+                latest = null;
+                if (!controller.signal.aborted) preview('');
+            }
+            return { push: turn.push, finish: () => turn.finish().finally(clear), discard() { clear(); turn.discard(); } };
+        }
+        const feed = createSpeechBuffer(onSpeech, threshold, silenceLimit,
+            active => sendToRenderer('speech-activity', { source, active }), local && open);
+        const discard = feed.discard;
+        feed.discard = () => { latest = null; discard(); if (local) preview(''); };
+        return feed;
     }
-    let systemAudio = audioChannel('speaker', 0.004);
+    // Quiet receiver tracks may peak below the cloud gate. TinyASR also verifies speech with Silero.
+    const speakerThreshold = local ? 0.0008 : 0.004;
+    let systemAudio = audioChannel('speaker', speakerThreshold);
     let micAudio = audioChannel('microphone', 0.012);
 
     return {
         screenOnly,
-        audioEnabled: Boolean(transcriptionModel),
+        audioEnabled,
         async connect() {
+            if (local) {
+                try {
+                    await local.start();
+                } catch (error) {
+                    if (transcriptionMode !== 'hybrid' || controller.signal.aborted) throw error;
+                    localFailed = true;
+                    local.close();
+                }
+            }
             // A custom chat server may expose only /chat/completions.
             if (!isOpenRouter) return;
             const response = await request('key');
@@ -437,13 +506,16 @@ ${text}`);
             return enqueue(() => answer(prompt, data, false, id));
         },
         discardPartialSpeech() {
-            systemAudio = audioChannel('speaker', 0.004);
+            systemAudio.discard();
+            micAudio.discard();
+            systemAudio = audioChannel('speaker', speakerThreshold);
             micAudio = audioChannel('microphone', 0.012);
             pendingSpeech = [];
         },
-        systemAudio: frame => { if (transcriptionModel) systemAudio(frame); },
-        micAudio: frame => { if (transcriptionModel) micAudio(frame); },
-        close: () => controller.abort(),
+        get asrStatus() { return local ? (localFailed ? 'Cloud backup' : 'TinyASR') : ''; },
+        systemAudio: frame => { if (audioEnabled && !controller.signal.aborted) systemAudio(frame); },
+        micAudio: frame => { if (audioEnabled && !controller.signal.aborted) micAudio(frame); },
+        close() { controller.abort(); local?.close(); },
     };
 }
 
@@ -472,14 +544,20 @@ function createCustomApiSession({ connection, ...options }) {
     const visionKey = connection?.visionApiKey?.trim();
     const visionModel = connection?.visionModel?.trim();
     if (visionUrl && !visionModel) throw new Error('Enter the screen analysis model ID for the separate API.');
-    const screenOnly = Boolean(visionUrl && !baseUrl?.trim() && !model?.trim() && !apiKey?.trim() && !transcriptionModel?.trim());
+    const mode = connection?.transcriptionMode || 'cloud';
+    if (!['cloud', 'tinyasr', 'hybrid'].includes(mode)) throw new Error('Unknown transcription mode.');
+    if (mode !== 'cloud' && options.language && options.language !== 'en') {
+        throw new Error('TinyASR currently supports English in NeuroCue. Select English or switch to Cloud.');
+    }
+    const screenOnly = Boolean(mode === 'cloud' && visionUrl && !baseUrl?.trim() && !model?.trim() && !apiKey?.trim() && !transcriptionModel?.trim());
     if (!screenOnly && (typeof model !== 'string' || !model.trim())) throw new Error('Enter a response model ID.');
     const chatUrl = screenOnly ? undefined : normalizeBaseUrl(baseUrl, '/chat/completions');
     const visionEndpoint = visionUrl || visionKey
         ? { baseUrl: visionUrl ? normalizeBaseUrl(visionUrl, '/chat/completions') : chatUrl, apiKey: visionKey || '' }
         : undefined;
     const speechUrl = transcriptionBaseUrl?.trim();
-    const speechModel = transcriptionModel?.trim() || '';
+    const speechModel = mode === 'tinyasr' ? '' : transcriptionModel?.trim() || '';
+    if (mode === 'hybrid' && (!speechModel || !speechUrl)) throw new Error('Hybrid requires a backup transcription model and API URL.');
     return createChatApiSession({
         ...options,
         baseUrl: chatUrl,
@@ -493,6 +571,7 @@ function createCustomApiSession({ connection, ...options }) {
             ? { baseUrl: normalizeBaseUrl(speechUrl, '/audio/transcriptions'), apiKey: transcriptionApiKey?.trim() || '' }
             : undefined,
         providerName: 'Custom API',
+        transcriptionMode: mode,
     });
 }
 
