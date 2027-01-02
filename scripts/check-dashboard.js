@@ -3,9 +3,9 @@ if (!process.type) {
     const { spawnSync } = require('node:child_process');
     const fs = require('node:fs');
     const path = require('node:path');
-    const profile = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'neurocue-dashboard-'));
+    const profile = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cheatcode-dashboard-'));
     try {
-        const env = { ...process.env, NEUROCUE_TEST_PROFILE: profile };
+        const env = { ...process.env, CHEATCODE_TEST_PROFILE: profile };
         delete env.ELECTRON_RUN_AS_NODE;
         const result = spawnSync(require('electron'), [__filename, '--user-data-dir=' + profile], {
             stdio: 'inherit',
@@ -54,8 +54,8 @@ if (!process.type) {
 } else {
     const { app, BrowserWindow } = require('electron');
     const path = require('node:path');
-    if (!process.env.NEUROCUE_TEST_PROFILE) throw new Error('Use npm run test:dashboard');
-    app.setPath('userData', process.env.NEUROCUE_TEST_PROFILE);
+    if (!process.env.CHEATCODE_TEST_PROFILE) throw new Error('Use npm run test:dashboard');
+    app.setPath('userData', process.env.CHEATCODE_TEST_PROFILE);
     const fail = error => {
         console.error(error);
         app.exit(1);

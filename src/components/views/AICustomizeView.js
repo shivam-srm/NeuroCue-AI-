@@ -272,7 +272,7 @@ export class AICustomizeView extends LitElement {
             <div class="unified-page"><div class="unified-wrap">
                 <header>
                     <h2 class="page-title">Customize AI</h2>
-                    <div class="intro">Choose how NeuroCue responds in your next session.</div>
+                    <div class="intro">Choose how Cheatcode-Ai responds in your next session.</div>
                 </header>
                 <section>
                     <h3>Session profile</h3>

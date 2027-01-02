@@ -1,4 +1,4 @@
-NeuroCue ASR uses the TinyASR Rust library and English model under Apache 2.0.
+Cheatcode-Ai ASR uses the TinyASR Rust library and English model under Apache 2.0.
 https://github.com/dkaraush/tinyasr
 https://huggingface.co/TelegramMessenger/TinyASR
 The Apache license is included in TinyASR-LICENSE.txt.

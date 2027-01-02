@@ -18,9 +18,9 @@ module.exports = {
         ],
         extraResource: [
             './src/assets/SystemAudioDump',
-            ...(windowsAsr ? ['./out/asr/release/neurocue-asr.exe', './native/tinyasr/NOTICE.txt', './native/tinyasr/TinyASR-LICENSE.txt'] : []),
+            ...(windowsAsr ? ['./out/asr/release/cheatcode-asr.exe', './native/tinyasr/NOTICE.txt', './native/tinyasr/TinyASR-LICENSE.txt'] : []),
         ],
-        name: 'NeuroCue AI',
+        name: 'Cheatcode-Ai',
         icon: 'src/assets/logo',
         // use `security find-identity -v -p codesigning` to find your identity
         // for macos signing
@@ -45,10 +45,12 @@ module.exports = {
         {
             name: '@electron-forge/maker-squirrel',
             config: {
+                // Keep the Windows installer ID stable so existing installs can update in place.
                 name: 'neurocue-ai',
+                setupExe: 'Cheatcode-Ai-' + require('./package.json').version + '-Setup.exe',
                 setupIcon: require('node:path').resolve(__dirname, 'src/assets/logo.ico'),
-                productName: 'NeuroCue AI',
-                shortcutName: 'NeuroCue AI',
+                productName: 'Cheatcode-Ai',
+                shortcutName: 'Cheatcode-Ai',
                 createDesktopShortcut: true,
                 createStartMenuShortcut: true,
             },
@@ -62,8 +64,8 @@ module.exports = {
             platforms: ['linux'],
             config: {
                 options: {
-                    name: 'NeuroCue AI',
-                    productName: 'NeuroCue AI',
+                    name: 'Cheatcode-Ai',
+                    productName: 'Cheatcode-Ai',
                     genericName: 'AI Assistant',
                     description: 'AI assistant for interviews and learning',
                     categories: ['Development', 'Education'],

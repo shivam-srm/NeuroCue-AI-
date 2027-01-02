@@ -547,7 +547,7 @@ function createCustomApiSession({ connection, ...options }) {
     const mode = connection?.transcriptionMode || 'cloud';
     if (!['cloud', 'tinyasr', 'hybrid'].includes(mode)) throw new Error('Unknown transcription mode.');
     if (mode !== 'cloud' && options.language && options.language !== 'en') {
-        throw new Error('TinyASR currently supports English in NeuroCue. Select English or switch to Cloud.');
+        throw new Error('TinyASR currently supports English in Cheatcode-Ai. Select English or switch to Cloud.');
     }
     const screenOnly = Boolean(mode === 'cloud' && visionUrl && !baseUrl?.trim() && !model?.trim() && !apiKey?.trim() && !transcriptionModel?.trim());
     if (!screenOnly && (typeof model !== 'string' || !model.trim())) throw new Error('Enter a response model ID.');

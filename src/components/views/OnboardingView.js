@@ -313,7 +313,7 @@ export class OnboardingView extends LitElement {
             return html`
                 <div class="slide">
                     <img src="assets/logo.png" width="68" height="68" alt="" />
-                    <div class="slide-title">NeuroCue AI</div>
+                    <div class="slide-title">Cheatcode-Ai</div>
                     <div class="slide-text">Real-time AI that listens, watches, and helps during interviews, meetings, and study sessions.</div>
                     <div class="actions">
                         <button class="btn-primary" @click=${() => { this.currentSlide = 1; }}>Continue</button>

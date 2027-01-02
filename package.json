@@ -1,8 +1,8 @@
 {
-    "name": "neurocue-ai",
-    "productName": "NeuroCue AI",
+    "name": "cheatcode-ai",
+    "productName": "Cheatcode-Ai",
     "version": "0.9.4",
-    "description": "Open-source desktop AI assistant for live conversations with screen and audio context.",
+    "description": "Desktop AI assistant for live transcription, screen analysis and answers tailored to your resume.",
     "main": "src/index.js",
     "scripts": {
         "test": "node --test",
@@ -17,7 +17,7 @@
         "test:dashboard": "node scripts/check-dashboard.js"
     },
     "keywords": [
-        "neurocue-ai",
+        "cheatcode-ai",
         "desktop-ai-assistant",
         "real-time-ai",
         "meeting-assistant",

@@ -73,7 +73,10 @@ export class HelpView extends LitElement {
                 color: var(--text-primary);
                 font-size: var(--font-size-sm);
                 cursor: pointer;
-                transition: border-color var(--transition), color var(--transition), background var(--transition);
+                transition:
+                    border-color var(--transition),
+                    color var(--transition),
+                    background var(--transition);
             }
 
             .link-button:hover {
@@ -87,7 +90,6 @@ export class HelpView extends LitElement {
                     grid-template-columns: 1fr;
                 }
             }
-
         `,
     ];
 
@@ -161,22 +163,34 @@ export class HelpView extends LitElement {
                     <div class="page-title">Help</div>
 
                     <section class="surface">
-                        <div class="surface-title">Support</div>
+                        <div class="surface-title">About Cheatcode-Ai</div>
+                        <div class="surface-subtitle">
+                            Follow live conversations, ask about your screen and review saved sessions. In Customize AI, choose which profiles can use
+                            your resume to personalize answers.
+                        </div>
                         <div class="link-row">
-                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-')}>GitHub repository</button>
-                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-/issues')}>Report an issue</button>
+                            <button class="link-button" @click=${() => this._open('https://www.techwithshivam.in/')}>Developed by Shivam</button>
+                            <button class="link-button" @click=${() => this._open('https://shivam-srm.github.io/NeuroCue-AI-/')}>Website</button>
+                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-')}>
+                                GitHub repository
+                            </button>
+                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-/issues')}>
+                                Report an issue
+                            </button>
                         </div>
                     </section>
 
                     <section class="surface">
                         <div class="surface-title">Keyboard Shortcuts</div>
                         <div class="shortcut-grid">
-                            ${shortcutRows.map(([label, keys]) => html`
-                                <div class="shortcut-row">
-                                    <span class="shortcut-label">${label}</span>
-                                    <span class="shortcut-keys">${this._formatKeybind(keys)}</span>
-                                </div>
-                            `)}
+                            ${shortcutRows.map(
+                                ([label, keys]) => html`
+                                    <div class="shortcut-row">
+                                        <span class="shortcut-label">${label}</span>
+                                        <span class="shortcut-keys">${this._formatKeybind(keys)}</span>
+                                    </div>
+                                `
+                            )}
                         </div>
                     </section>
                 </div>

@@ -1,128 +1,122 @@
-<img src="docs/logo.png" width="80" alt="">
+<p align="center">
+  <img src="docs/logo.png" alt="" width="92" height="92">
+</p>
+<h1 align="center">Cheatcode-Ai</h1>
+<p align="center">
+  An open-source desktop assistant for live conversations, interview practice and study sessions.
+</p>
+<p align="center">
+  <strong><a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.4/Cheatcode-Ai-0.9.4-Setup.exe">Download for Windows</a></strong>
+  · <a href="https://shivam-srm.github.io/NeuroCue-AI-/">Website &amp; demo</a>
+  · <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4">Release notes</a>
+  · Developed by <a href="https://www.techwithshivam.in/">Shivam</a>
+</p>
 
-# NeuroCue AI
+![Cheatcode-Ai Home showing a Business Meeting profile, Hybrid transcription and individual audio, language and screen settings](docs/home.png)
 
-Developed by [Shivam](https://www.techwithshivam.in/)
+**Cheatcode-Ai** turns spoken questions into text and suggests replies in a desktop overlay. You can also type a question, ask about a chart or code on your screen, and revisit saved answers in History. Choose your own AI provider or run local models on your computer.
 
-[Download for Windows](https://github.com/shivam-srm/NeuroCue-AI-/releases/latest) · [Website](https://shivam-srm.github.io/NeuroCue-AI-/)
+## What's new in v0.9.4
 
-NeuroCue AI is an open-source desktop assistant for live conversations and study sessions. It can use conversation audio and optional screen context to create suggested responses in a desktop overlay. Choose a hosted AI provider with your own API key, an OpenAI-compatible service, or local models.
+- **Home** puts the session profile, audio source and language next to Start Session. Custom API users can configure separate response, speech and screen models.
+- **Customize AI** offers seven profiles, shared instructions and an optional resume. You decide which profiles may use your experience when answering.
+- **Settings** groups capture, appearance, keyboard shortcuts and privacy controls. The dashboard supports light and dark themes and collapses its sidebar in compact windows.
 
-> **Use responsibly.** Follow the rules and consent requirements of your school, workplace, meeting, and AI provider. Tell participants when required. Do not use the app to misrepresent your abilities or bypass an assessment's rules.
+<p align="center">
+  <a href="docs/custom.png"><img src="docs/custom.png" alt="Customize AI with profile choices and resume controls" width="49%"></a>
+  <a href="docs/resume.png"><img src="docs/resume.png" alt="Resume preview, editing and profile permission" width="49%"></a>
+</p>
 
-## Features
+## Install on Windows
 
-- **Multiple AI providers:** Gemini/Groq, OpenRouter, custom OpenAI-compatible endpoints, or local models.
-- **Audio and screen context:** capture conversation audio and optionally provide screenshots to a model that supports images.
-- **Local AI option:** run local language and transcription models through native runners that NeuroCue AI downloads on first use.
-- **Conversation profiles and custom context:** tailor the assistant for the task and add notes that should inform its responses.
-- **Desktop overlay and shortcuts:** view streaming suggestions, move or hide the window, and send a manual prompt.
-- **Conversation history:** review and manage saved session history from the app.
-- **Windows and macOS:** Linux packaging is available, but audio capture support may be limited.
+1. Download [Cheatcode-Ai v0.9.4](https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.4/Cheatcode-Ai-0.9.4-Setup.exe) for Windows 10 or 11 on x64.
+2. The installer is **unsigned**. In PowerShell, open the folder containing the download and run the command below. Compare the result with the SHA-256 on the [release page](https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4) before running the installer.
 
-## How a session works
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cheatcode-Ai-0.9.4-Setup.exe'
+```
 
-1. Open **Home → AI connection** and choose a provider.
-   - **Gemini or Groq:** enter your Gemini API key. A Groq key is optional; when it is not configured, Gemini is used for answers.
-   - **OpenRouter:** enter an OpenRouter API key and choose a response model. Audio transcription uses OpenRouter's Whisper model.
-   - **Custom API:** enter an OpenAI-compatible server URL, model ID, and any required key. Configure a separate transcription service if needed.
-   - **Local AI:** choose a language model and Whisper model. NeuroCue AI downloads the required runner and model files the first time.
-2. Save the connection, then open **Customize AI** to choose a session profile and add instructions. The instructions are shared across profiles and save as you type.
-3. **Start a session** and choose the screen/audio sources the app requests. Grant operating-system permissions when prompted.
-4. **Review suggestions** in the assistant window. Use the configured keyboard shortcut (by default, `Ctrl+Enter` on Windows or `Cmd+Enter` on macOS) to send a manual prompt.
-5. **End the session** when finished. Review or delete saved conversations from History.
+Expected SHA-256 for this build
 
-Hosted services receive the data needed for their role. Local AI processes session content on the computer after its models are downloaded. Keep your local configuration files private because they include credentials.
+    771b3b2ef6b308966a93948739022da719bfc37067b044c18b6f0a4ef502da20
 
-## Use a resume for personalized answers
+**Upgrading from NeuroCue AI?** Close any active session first. Cheatcode-Ai reuses your existing preferences, history and verified TinyASR download. The project keeps its original GitHub address so existing links still work.
 
-In **Customize AI**, choose a profile and open **Resume**. Import a text-based PDF, DOCX or TXT file up to 5 MB, or paste text. Review the extracted text before saving. If a scan has no selectable text, paste it manually. Keep the relevant experience, projects and skills within 12,000 characters.
+## Start your first session
 
-The app saves the reviewed text in local preferences. Remove contact details or confidential information before saving. Enable it only for the profiles that need it. At the next session, the selected answer model receives that text as reference material. Hosted providers can receive the text even with local speech recognition. A model can make mistakes, so check suggested claims against your experience.
+1. Open **Home → AI connection**. Choose a provider from the table below and save your settings.
+2. Choose a profile, such as **Business Meeting** or **Job Interview**. In **Customize AI**, add instructions such as “Keep answers under three sentences and use Python for examples.”
+3. On Home, choose **Speaker only** to capture the remote side of a call, **Microphone only** for your own voice, or **Speaker & microphone** for both. Use headphones to reduce echo.
+4. Select the speech language and click **Start Session**. During a session, type a question or use **Ctrl+Enter** on Windows to ask about the screen. Screen analysis requires a compatible model or supported text recognition.
+5. End the session when finished. Open **History** to review or delete saved conversations.
 
-Disable the resume for a profile to stop using it there, or remove it to clear the saved copy. Previous answers can still contain details from the resume. You can delete those sessions in **History**. If you previously pasted a resume into shared instructions, clear it there separately.
+| Provider      | Setup                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Gemini & Groq | Enter a Gemini key for live speech. Add a Groq key if you want Groq to generate answers.                             |
+| OpenRouter    | Supply your API key and choose a response model. OpenRouter provides Whisper transcription.                          |
+| Custom API    | Enter an OpenAI-compatible URL, model ID and required key. Configure **Speech** and **Screen** separately as needed. |
+| Local AI      | Choose a local language model and a Whisper model. The first use downloads the required files.                       |
+
+Hosted providers may charge for usage or apply rate limits. Local models require sufficient memory and disk space.
+
+## Personalize answers with your resume
+
+In **Customize AI**, select a profile and click **Add resume**. Upload a text-based PDF, DOCX or TXT file up to 5 MB, or paste the text. For scanned documents without selectable text, paste the relevant details manually.
+
+Review the extracted text, remove sensitive information and keep it within 12,000 characters. Turn on **Use for** the selected profile and click **Save & use**. Start a new session and try a question such as “Which of my projects best demonstrates API design?”
+
+- The app extracts text on your device and saves reviewed text in local preferences. The answer model receives resume context only for enabled profiles.
+- Custom instructions are shared across profiles. If you previously pasted a resume there, remove it separately.
+- You can disable the resume for one profile or remove it from all profiles. Earlier answers can still contain personal details. Delete those sessions in History if needed.
+- Check suggested claims against your actual experience. AI can make mistakes.
 
 ## Hybrid transcription on Windows x64
 
-1. On **Home**, select English and **Speaker only** to listen to the remote side of the call. In **AI connection**, choose **Custom API** and configure the response API.
-2. In **Speech**, select **Hybrid**. Download the English model and speech detector once (about 34 MiB). NeuroCue verifies both files and stores them under `%LOCALAPPDATA%\NeuroCue AI\models\tinyasr-v10`.
-3. Enter the backup transcription model, URL and key. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`. Click **Save** to return to Home.
+Choose **Custom API → Speech** and set the speech language on Home to English for TinyASR.
 
-**TinyASR** in the status line means audio is processed on this PC. Preview words may change while someone speaks. Only a final transcript goes to the response API. If the local worker fails to start or stops responding, **Cloud backup** indicates the affected utterance and subsequent speech will go to the configured transcription API. Start a new session to retry TinyASR.
+| Mode    | How the app handles audio                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| TinyASR | Transcribes English on this PC. Audio stays local even if transcription fails.                                                              |
+| Hybrid  | Starts with TinyASR. If the local worker fails, the backup API receives the affected audio and subsequent speech until you end the session. |
+| Cloud   | Sends audio to the configured transcription service. Use a provider that supports your chosen language.                                     |
 
-Select **TinyASR · local transcription only** to prevent audio fallback. This still sends transcripts to the response API. **Cloud** keeps the original transcription flow. Other languages currently require Cloud.
+For **Hybrid**, download the English model and speech detector once (about 34 MiB). Enter your backup transcription model, API base URL and key, then save. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`.
 
-The [TinyASR library and models](https://github.com/dkaraush/tinyasr) use Apache 2.0. See [third-party notices](native/tinyasr/NOTICE.txt) for Silero VAD.
-
-## Requirements
-
-- Windows 10/11 or a supported macOS version. Linux may work, but is experimental.
-- For development: Git, Node.js (current LTS recommended), and npm.
-- A provider API key for hosted modes, or enough disk space and memory for the selected local models.
-- Screen recording and audio permissions on macOS. On Windows, screen text recognition uses the installed Windows OCR language.
-
-## Install and run from source
-
-```bash
-git clone https://github.com/shivam-srm/NeuroCue-AI-.git
-cd NeuroCue-AI-
-npm install
-npm start
-```
-
-For TinyASR development on Windows x64, install Rust stable with the MSVC toolchain and Visual Studio C++ build tools, then run `npm run build:asr` before starting the app. Windows x64 packaging runs this step automatically. The script fetches pinned Rust sources into `out/asr-source`. Model downloads are separate.
-
-The first launch in Local AI mode may download model and native-runner files. A network connection is required for those downloads and for hosted-provider modes.
-
-## Build packages
-
-Electron Forge is used to package the desktop application:
-
-```bash
-npm run package
-npm run make
-```
-
-`package` creates an unpacked application under `out/`; `make` creates platform-specific distributables when run on a supported build host. macOS signing/notarization and release publishing require maintainer credentials and are not configured by these commands.
-
-## Development workflow
-
-1. Create a branch for your change.
-2. Install dependencies with `npm install`.
-3. Run the app with `npm start` and exercise the relevant provider/platform path.
-4. Run automated tests with `npm test`.
-5. Build the distributable with `npm run package` or `npm run make` when validating packaging.
-6. Submit a pull request with a concise description, test results, and any platform-specific limitations.
-
-Tests use Node's built-in test runner. `npm run lint` checks JavaScript syntax, relative imports and renderer assets. Run `npm run test:dashboard` on a desktop to exercise the dashboard and resume imports in a hidden Electron window with isolated test settings.
-
-## Project layout
-
-```text
-src/
-  components/       Lit-based application, screens, and views
-  utils/            Provider clients, streaming, local AI, OCR, and window helpers
-  assets/           UI assets and native audio helper
-  index.js          Electron main process and IPC handlers
-  preload.js        Renderer-safe application API
-  storage.js        Local preferences, credentials, and session history
-test/               Node test-runner tests
-forge.config.js     Electron Forge packaging configuration
-```
+During a session, **TinyASR** indicates local transcription. **Cloud backup** means the backup service took over. Start a new session to retry local transcription. Local speech recognition still sends the final transcript to your selected answer provider. Choose **Local AI** if you want both speech and answers processed locally after model downloads.
 
 ## Privacy and troubleshooting
 
-- Select the provider intentionally: hosted modes send the information needed for that session to the selected provider. Review that provider's privacy and retention policies.
-- Local mode avoids sending session audio and prompts to a hosted AI provider, but downloading model files still uses the network.
-- API credentials are stored in local configuration files under the user's home directory. Keep those files private and never commit them.
-- If audio or screen capture is unavailable, check the operating-system privacy permissions and selected capture source, then restart NeuroCue AI.
-- If a hosted request fails, verify the provider URL, model ID, API key, account limits, and whether the model accepts image input when screenshots are enabled.
-- For local model startup or download issues, check available disk space, network access, and the app's console output.
+- Obtain permission before capturing or sharing audio and screenshots. Follow your meeting, workplace and assessment rules. Use the assistant to learn and practice honestly.
+- Hosted providers receive the information required for their role. Keep local configuration files private because they can contain credentials and personal data.
+- If speech is missing, check capture permissions, the selected audio source, the language and the transcription model.
+- For provider errors, verify the endpoint URL, key, model ID, account limits and image support. For local downloads, check available storage and network connectivity.
+- Open [an issue](https://github.com/shivam-srm/NeuroCue-AI-/issues) with the version, operating system and steps to reproduce. Remove API keys and personal information first.
 
-## Upstream attribution
+## Development
 
-NeuroCue AI is based on the GPL-3.0-licensed [Cheating Daddy](https://github.com/sohzm/cheating-daddy) project and retains its license. This repository includes subsequent NeuroCue AI changes. See [LICENSE](LICENSE) for the full license text.
+Use Git, Node.js 22.13 or later and npm. The Windows x64 TinyASR worker also requires Rust stable with the MSVC toolchain and Visual Studio C++ build tools. macOS needs audio and screen capture permissions. Linux support is experimental.
 
-## License
+```bash
+git clone https://github.com/shivam-srm/NeuroCue-AI-.git cheatcode-ai
+cd cheatcode-ai
+npm ci
+# On Windows x64, build the speech worker before starting the app.
+npm run build:asr
+npm start
+```
 
-GNU General Public License v3.0. See [LICENSE](LICENSE).
+| Command                  | Purpose                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `npm run lint`           | Check JavaScript syntax, relative imports, renderer assets and download page links.           |
+| `npm test`               | Run the Node.js tests.                                                                        |
+| `npm run test:dashboard` | Exercise the dashboard and resume imports in hidden Electron windows with isolated test data. |
+| `npm run package`        | Build an unpacked desktop app.                                                                |
+| `npm run make`           | Run checks and build a platform-specific installer under `out/`.                              |
+
+Windows x64 packaging builds the pinned speech worker automatically. Speech models download separately. The Electron main process lives in `src/index.js`, the interface in `src/components/`, provider clients and audio helpers in `src/utils/`, and the download site in `docs/`.
+
+## License and credits
+
+Cheatcode-Ai is developed by [Shivam](https://www.techwithshivam.in/) and based on [Cheating Daddy](https://github.com/sohzm/cheating-daddy). It retains the [GNU General Public License v3.0](LICENSE).
+
+[TinyASR](https://github.com/dkaraush/tinyasr) uses the Apache 2.0 license. See the [speech component notices](native/tinyasr/NOTICE.txt) and [TinyASR license](native/tinyasr/TinyASR-LICENSE.txt).

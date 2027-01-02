@@ -242,15 +242,15 @@ export class AppHeader extends LitElement {
 
     getViewTitle() {
         const titles = {
-            onboarding: 'Welcome to NeuroCue AI',
-            main: 'NeuroCue AI',
+            onboarding: 'Welcome to Cheatcode-Ai',
+            main: 'Cheatcode-Ai',
             customize: 'Customize',
             help: 'Help & Shortcuts',
             history: 'Conversation History',
             advanced: 'Advanced Tools',
-            assistant: 'NeuroCue AI',
+            assistant: 'Cheatcode-Ai',
         };
-        return titles[this.currentView] || 'NeuroCue AI';
+        return titles[this.currentView] || 'Cheatcode-Ai';
     }
 
     getElapsedTime() {

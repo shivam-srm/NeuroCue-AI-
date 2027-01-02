@@ -31,7 +31,7 @@ export class CheatingDaddyApp extends LitElement {
         }
 
         .app-shell {
-            --sidebar-width: clamp(180px, 22vw, 222px);
+            --sidebar-width: clamp(190px, 22vw, 222px);
             --muted: color-mix(in srgb, var(--text-primary) 68%, var(--dashboard-bg));
             --text-muted: var(--muted);
             --text-secondary: color-mix(in srgb, var(--text-primary) 82%, var(--dashboard-bg));
@@ -618,7 +618,7 @@ export class CheatingDaddyApp extends LitElement {
             </button>`;
         return html`
             <aside class="sidebar">
-                <div class="sidebar-brand"><img src="assets/logo.png" width="34" height="34" alt="" /><h1>NeuroCue AI</h1></div>
+                <div class="sidebar-brand"><img src="assets/logo.png" width="34" height="34" alt="" /><h1>Cheatcode-Ai</h1></div>
                 <nav aria-label="Workspace">
                     ${link('main', 'Home')}
                     ${link('ai-customize', 'Customize AI')}
@@ -631,7 +631,7 @@ export class CheatingDaddyApp extends LitElement {
                     ${this._updateAvailable ? html`<button class="update-btn" title="Update available"
                         @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/NeuroCue-AI-/releases')}>
                         ${icon('external', 15)}<span>Update available</span></button>` : ''}
-                    <div class="version-text">NeuroCue AI v${this._localVersion}</div>
+                    <div class="version-text">Cheatcode-Ai v${this._localVersion}</div>
                     <button class="credit" title="Shivam’s portfolio" @click=${() => this.handleExternalLinkClick('https://www.techwithshivam.in/')}>
                         <span>Developed by Shivam</span>${icon('external', 13)}
                     </button>

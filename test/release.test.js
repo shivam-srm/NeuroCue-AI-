@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const storage = require('../src/storage');
 
 test('startup repairs damaged or missing settings without erasing credentials or history', t => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'neurocue-test-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheatcode-test-'));
     t.mock.method(os, 'homedir', () => home);
     t.after(() => fs.rmSync(home, { recursive: true, force: true }));
     storage.initializeStorage();
