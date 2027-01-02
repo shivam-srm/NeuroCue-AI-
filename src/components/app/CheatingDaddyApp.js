@@ -202,7 +202,7 @@ export class CheatingDaddyApp extends LitElement {
             this._localVersion = await cheatingDaddy.getVersion();
             this.requestUpdate();
 
-            const res = await fetch('https://raw.githubusercontent.com/shivam-srm/NeuroCue-AI-/refs/heads/main/package.json');
+            const res = await fetch('https://raw.githubusercontent.com/shivam-srm/Cheatcode-Ai/refs/heads/main/package.json');
             if (!res.ok) return;
             const remote = await res.json();
             const remoteVersion = remote.version;
@@ -629,7 +629,7 @@ export class CheatingDaddyApp extends LitElement {
                     ${link('help', 'Help')}
                     ${link('feedback', 'Feedback')}
                     ${this._updateAvailable ? html`<button class="update-btn" title="Update available"
-                        @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/NeuroCue-AI-/releases')}>
+                        @click=${() => this.handleExternalLinkClick('https://github.com/shivam-srm/Cheatcode-Ai/releases')}>
                         ${icon('external', 15)}<span>Update available</span></button>` : ''}
                     <div class="version-text">Cheatcode-Ai v${this._localVersion}</div>
                     <button class="credit" title="Shivam’s portfolio" @click=${() => this.handleExternalLinkClick('https://www.techwithshivam.in/')}>

@@ -6,9 +6,9 @@
   An open-source desktop assistant for live conversations, interview practice and study sessions.
 </p>
 <p align="center">
-  <strong><a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe">Download for Windows</a></strong>
-  · <a href="https://shivam-srm.github.io/NeuroCue-AI-/">Website &amp; demo</a>
-  · <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5">Release notes</a>
+  <strong><a href="https://github.com/shivam-srm/Cheatcode-Ai/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe">Download for Windows</a></strong>
+  · <a href="https://shivam-srm.github.io/Cheatcode-Ai/">Website &amp; demo</a>
+  · <a href="https://github.com/shivam-srm/Cheatcode-Ai/releases/tag/v0.9.5">Release notes</a>
   · Developed by <a href="https://www.techwithshivam.in/">Shivam</a>
 </p>
 
@@ -33,8 +33,8 @@ The Windows x64 installer includes the English TinyASR model and Silero voice ac
 
 ## Install on Windows
 
-1. Download [Cheatcode-Ai v0.9.5](https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe) for Windows 10 or 11 on x64.
-2. The installer is **unsigned**. In PowerShell, open the folder containing the download and run the command below. Compare the result with the SHA-256 on the [release page](https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5) before running the installer.
+1. Download [Cheatcode-Ai v0.9.5](https://github.com/shivam-srm/Cheatcode-Ai/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe) for Windows 10 or 11 on x64.
+2. The installer is **unsigned**. In PowerShell, open the folder containing the download and run the command below. Compare the result with the SHA-256 on the [release page](https://github.com/shivam-srm/Cheatcode-Ai/releases/tag/v0.9.5) before running the installer.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cheatcode-Ai-0.9.5-Setup.exe'
@@ -42,9 +42,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cheatcode-Ai-0.9.5-Setup.exe'
 
 Expected SHA-256 for this build
 
-    a7f8a25384d9af4638ffc91115f6218dd31d70094c06a1834d4b3365942df385
+    60564aaf28016dcd2769b61c77ed28f8ad45565a1a7b550b3730f206276f90b2
 
-**Upgrading from NeuroCue AI?** Close any active session first. Cheatcode-Ai reuses your existing preferences and history. A verified model cache can also serve as a fallback. The project keeps its original GitHub address so existing links still work.
+**Upgrading from NeuroCue AI?** Close any active session first. Cheatcode-Ai reuses your existing preferences and history. A verified model cache can also serve as a fallback. Bookmark the [new download page](https://shivam-srm.github.io/Cheatcode-Ai/).
 
 ## Start your first session
 
@@ -96,14 +96,14 @@ During a session, **TinyASR** indicates local transcription. **Cloud backup** me
 - Hosted providers receive the information required for their role. Keep local configuration files private because they can contain credentials and personal data.
 - If speech is missing, check capture permissions, the selected audio source, the language and the transcription model.
 - For provider errors, verify the endpoint URL, key, model ID, account limits and image support. For local downloads, check available storage and network connectivity.
-- Open [an issue](https://github.com/shivam-srm/NeuroCue-AI-/issues) with the version, operating system and steps to reproduce. Remove API keys and personal information first.
+- Open [an issue](https://github.com/shivam-srm/Cheatcode-Ai/issues) with the version, operating system and steps to reproduce. Remove API keys and personal information first.
 
 ## Development
 
 Use Git, Node.js 22.13 or later and npm. The Windows x64 TinyASR worker also requires Rust stable with the MSVC toolchain and Visual Studio C++ build tools. macOS needs audio and screen capture permissions. Linux support is experimental.
 
 ```bash
-git clone https://github.com/shivam-srm/NeuroCue-AI-.git cheatcode-ai
+git clone https://github.com/shivam-srm/Cheatcode-Ai.git cheatcode-ai
 cd cheatcode-ai
 npm ci
 # On Windows x64, build the speech worker before starting the app.

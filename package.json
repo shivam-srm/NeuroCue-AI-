@@ -52,7 +52,7 @@
         "@reforged/maker-appimage": "6.0.0",
         "electron": "45.8.2"
     },
-    "homepage": "https://github.com/shivam-srm/NeuroCue-AI-",
+    "homepage": "https://github.com/shivam-srm/Cheatcode-Ai",
     "engines": {
         "node": ">=22.13.0"
     }

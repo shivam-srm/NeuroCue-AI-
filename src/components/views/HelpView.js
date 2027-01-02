@@ -170,11 +170,11 @@ export class HelpView extends LitElement {
                         </div>
                         <div class="link-row">
                             <button class="link-button" @click=${() => this._open('https://www.techwithshivam.in/')}>Developed by Shivam</button>
-                            <button class="link-button" @click=${() => this._open('https://shivam-srm.github.io/NeuroCue-AI-/')}>Website</button>
-                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-')}>
+                            <button class="link-button" @click=${() => this._open('https://shivam-srm.github.io/Cheatcode-Ai/')}>Website</button>
+                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/Cheatcode-Ai')}>
                                 GitHub repository
                             </button>
-                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/NeuroCue-AI-/issues')}>
+                            <button class="link-button" @click=${() => this._open('https://github.com/shivam-srm/Cheatcode-Ai/issues')}>
                                 Report an issue
                             </button>
                         </div>
