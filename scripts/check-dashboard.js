@@ -38,7 +38,7 @@ if (!process.type) {
         removeAllListeners() {},
         async invoke(channel, key, value) {
             if (channel === 'get-app-version') return '0.0.0';
-            if (channel === 'tinyasr-state') return { supported: true, installed: true };
+            if (channel === 'tinyasr-state') return { supported: true, installed: true, bundled: true };
             if (Object.hasOwn(reads, channel)) return { success: true, data: reads[channel] };
             if (channel === 'storage:update-preference') preferences[key] = value;
             else if (channel === 'storage:set-credentials') Object.assign(credentials, key);
@@ -259,6 +259,7 @@ async function exerciseDashboard(width, fixtures) {
     await edit('#custom-model', 'example-response');
     await tab('Speech');
     await edit('#speech-engine', 'hybrid', 'change');
+    check(find('.form-hint.verified')?.textContent.includes('included and verified'), 'Bundled English speech files should be ready');
     await edit('#custom-transcription', 'example-speech');
     await edit('#transcription-url', 'https://speech.example.invalid/v1', 'change');
     await tab('Screen');

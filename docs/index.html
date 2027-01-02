@@ -44,14 +44,14 @@
         <section class="hero" aria-labelledby="title">
             <div class="sky" aria-hidden="true"><canvas></canvas></div>
             <div class="shell intro">
-                <a class="release" href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4">
-                    <span></span>v0.9.4 <i></i> Resume support
+                <a class="release" href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5">
+                    <span></span>v0.9.5 <i></i> TinyASR included
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
                 </a>
                 <h1 id="title">Your AI copilot for<br><em>live conversations.</em></h1>
                 <p>Get suggested replies from meeting audio and shared screens,<br> right in a lightweight overlay on your Windows desktop.</p>
                 <div class="actions" id="install">
-                    <a class="button primary" href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.4/Cheatcode-Ai-0.9.4-Setup.exe">
+                    <a class="button primary" href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe">
                         <svg aria-hidden="true"><use href="#windows"/></svg>Download for Windows
                     </a>
                     <a class="button" href="#demo">
@@ -59,7 +59,7 @@
                         See it in action
                     </a>
                 </div>
-                <div class="info">Windows 10/11 x64 <b>·</b> 164&nbsp;MB <b>·</b> Unsigned <b>·</b> <a href="#verify">Verify file</a></div>
+                <div class="info">Windows 10/11 x64 <b>·</b> 199&nbsp;MB <b>·</b> Unsigned <b>·</b> <a href="#verify">Verify file</a></div>
             </div>
             <figure class="preview shell" id="preview">
                 <div class="frame">
@@ -68,7 +68,7 @@
                     </a>
                 </div>
                 <figcaption>
-                    <span>Cheatcode-Ai · v0.9.4</span>
+                    <span>Cheatcode-Ai · v0.9.5</span>
                     <div class="switch" role="group" aria-label="Dashboard previews" hidden>
                         <button aria-pressed="true" data-image="home">Home</button>
                         <button aria-pressed="false" data-image="custom">Customize AI</button>
@@ -139,6 +139,10 @@
                     <p>The app is free and open source under GPL-3.0. Hosted AI providers may charge for usage. Local models use your computer’s memory, storage and processing power.</p>
                 </details>
                 <details>
+                    <summary>Do I need to download TinyASR separately?</summary>
+                    <p>No. The Windows x64 installer includes the English model and speech detector. Set your language to English, then choose TinyASR or Hybrid in AI connection → Custom API → Speech. Enter your response API details and, for Hybrid, your backup transcription settings.</p>
+                </details>
+                <details>
                     <summary>Can I use it offline?</summary>
                     <p>Yes, with Local AI and the required models downloaded. Hybrid transcription still needs a connection to your response provider.</p>
                 </details>
@@ -152,8 +156,8 @@
                 </details>
                 <details id="verify">
                     <summary>How do I verify the Windows installer?</summary>
-                    <p>The v0.9.4 installer is unsigned. In PowerShell, run <code>Get-FileHash</code> followed by the downloaded file’s path. Check that the SHA-256 matches the value below and the <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4">GitHub release</a> before installing.</p>
-                    <div class="hash"><code>771b3b2ef6b308966a93948739022da719bfc37067b044c18b6f0a4ef502da20</code>
+                    <p>The v0.9.5 installer is unsigned. In PowerShell, run <code>Get-FileHash</code> followed by the downloaded file’s path. Check that the SHA-256 matches the value below and the <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5">GitHub release</a> before installing.</p>
+                    <div class="hash"><code>a7f8a25384d9af4638ffc91115f6218dd31d70094c06a1834d4b3365942df385</code>
                         <button hidden><svg aria-hidden="true"><use href="#copy"/></svg><span role="status">Copy</span></button>
                     </div>
                 </details>

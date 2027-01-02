@@ -6,9 +6,9 @@
   An open-source desktop assistant for live conversations, interview practice and study sessions.
 </p>
 <p align="center">
-  <strong><a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.4/Cheatcode-Ai-0.9.4-Setup.exe">Download for Windows</a></strong>
+  <strong><a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe">Download for Windows</a></strong>
   · <a href="https://shivam-srm.github.io/NeuroCue-AI-/">Website &amp; demo</a>
-  · <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4">Release notes</a>
+  · <a href="https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5">Release notes</a>
   · Developed by <a href="https://www.techwithshivam.in/">Shivam</a>
 </p>
 
@@ -16,7 +16,11 @@
 
 **Cheatcode-Ai** turns spoken questions into text and suggests replies in a desktop overlay. You can also type a question, ask about a chart or code on your screen, and revisit saved answers in History. Choose your own AI provider or run local models on your computer.
 
-## What's new in v0.9.4
+## What's new in v0.9.5
+
+The Windows x64 installer includes the English TinyASR model and Silero voice activity detector. Choose **Home → AI connection → Custom API → Speech** to use them immediately. The app checks both files before use. No separate speech download is needed on a new PC.
+
+## Dashboard
 
 - **Home** puts the session profile, audio source and language next to Start Session. Custom API users can configure separate response, speech and screen models.
 - **Customize AI** offers seven profiles, shared instructions and an optional resume. You decide which profiles may use your experience when answering.
@@ -29,18 +33,18 @@
 
 ## Install on Windows
 
-1. Download [Cheatcode-Ai v0.9.4](https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.4/Cheatcode-Ai-0.9.4-Setup.exe) for Windows 10 or 11 on x64.
-2. The installer is **unsigned**. In PowerShell, open the folder containing the download and run the command below. Compare the result with the SHA-256 on the [release page](https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.4) before running the installer.
+1. Download [Cheatcode-Ai v0.9.5](https://github.com/shivam-srm/NeuroCue-AI-/releases/download/v0.9.5/Cheatcode-Ai-0.9.5-Setup.exe) for Windows 10 or 11 on x64.
+2. The installer is **unsigned**. In PowerShell, open the folder containing the download and run the command below. Compare the result with the SHA-256 on the [release page](https://github.com/shivam-srm/NeuroCue-AI-/releases/tag/v0.9.5) before running the installer.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cheatcode-Ai-0.9.4-Setup.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cheatcode-Ai-0.9.5-Setup.exe'
 ```
 
 Expected SHA-256 for this build
 
-    771b3b2ef6b308966a93948739022da719bfc37067b044c18b6f0a4ef502da20
+    a7f8a25384d9af4638ffc91115f6218dd31d70094c06a1834d4b3365942df385
 
-**Upgrading from NeuroCue AI?** Close any active session first. Cheatcode-Ai reuses your existing preferences, history and verified TinyASR download. The project keeps its original GitHub address so existing links still work.
+**Upgrading from NeuroCue AI?** Close any active session first. Cheatcode-Ai reuses your existing preferences and history. A verified model cache can also serve as a fallback. The project keeps its original GitHub address so existing links still work.
 
 ## Start your first session
 
@@ -80,7 +84,9 @@ Choose **Custom API → Speech** and set the speech language on Home to English 
 | Hybrid  | Starts with TinyASR. If the local worker fails, the backup API receives the affected audio and subsequent speech until you end the session. |
 | Cloud   | Sends audio to the configured transcription service. Use a provider that supports your chosen language.                                     |
 
-For **Hybrid**, download the English model and speech detector once (about 34 MiB). Enter your backup transcription model, API base URL and key, then save. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`.
+For **Hybrid**, configure the response model and enter your backup transcription model, API base URL and key, then save. For Groq, use `whisper-large-v3-turbo` and `https://api.groq.com/openai/v1`.
+
+If the bundled files fail verification and there is no valid cached copy, use **Repair English speech files** to download a verified replacement (up to 34 MiB). The app only starts a repair at your request.
 
 During a session, **TinyASR** indicates local transcription. **Cloud backup** means the backup service took over. Start a new session to retry local transcription. Local speech recognition still sends the final transcript to your selected answer provider. Choose **Local AI** if you want both speech and answers processed locally after model downloads.
 
@@ -113,7 +119,7 @@ npm start
 | `npm run package`        | Build an unpacked desktop app.                                                                |
 | `npm run make`           | Run checks and build a platform-specific installer under `out/`.                              |
 
-Windows x64 packaging builds the pinned speech worker automatically. Speech models download separately. The Electron main process lives in `src/index.js`, the interface in `src/components/`, provider clients and audio helpers in `src/utils/`, and the download site in `docs/`.
+Windows x64 packaging builds the pinned speech worker automatically. The build stages only the two pinned TinyASR files under `out/asr/models`, reusing verified cache entries or fetching missing files. The build checks their SHA-256 hashes and packages both beside the native worker. Local AI uses separate Whisper and language model downloads. The Electron main process lives in `src/index.js`, the interface in `src/components/`, provider clients and audio helpers in `src/utils/`, and the download site in `docs/`.
 
 ## License and credits
 

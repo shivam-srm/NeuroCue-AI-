@@ -1,11 +1,15 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const windowsAsr = process.platform === 'win32' && process.arch === 'x64';
+const { files, caches, prepareModels } = require('./src/utils/tinyasr-models');
+const modelStage = require('node:path').join(__dirname, 'out', 'asr', 'models');
 
 module.exports = {
     hooks: {
         prePackage: async () => {
-            if (windowsAsr) require('node:child_process').execFileSync('node', ['scripts/build-asr.js'], { stdio: 'inherit' });
+            if (!windowsAsr) return;
+            require('node:child_process').execFileSync('node', ['scripts/build-asr.js'], { stdio: 'inherit' });
+            await prepareModels(modelStage, caches);
         },
     },
     packagerConfig: {
@@ -18,7 +22,15 @@ module.exports = {
         ],
         extraResource: [
             './src/assets/SystemAudioDump',
-            ...(windowsAsr ? ['./out/asr/release/cheatcode-asr.exe', './native/tinyasr/NOTICE.txt', './native/tinyasr/TinyASR-LICENSE.txt'] : []),
+            ...(windowsAsr
+                ? [
+                      './out/asr/release/cheatcode-asr.exe',
+                      './native/tinyasr/NOTICE.txt',
+                      './native/tinyasr/TinyASR-LICENSE.txt',
+                      // Ship only the two pinned models alongside the worker, outside app.asar.
+                      ...files.map(file => './out/asr/models/' + file.name),
+                  ]
+                : []),
         ],
         name: 'Cheatcode-Ai',
         icon: 'src/assets/logo',

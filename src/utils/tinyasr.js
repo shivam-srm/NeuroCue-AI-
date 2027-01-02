@@ -1,83 +1,26 @@
 const { spawn } = require('node:child_process');
-const { createHash, randomUUID } = require('node:crypto');
-const { createReadStream, createWriteStream, existsSync, promises: fs } = require('node:fs');
 const { createInterface } = require('node:readline');
-const { pipeline } = require('node:stream/promises');
-const { createGunzip } = require('node:zlib');
 const path = require('node:path');
+const { caches, resolveModels, prepareModels } = require('./tinyasr-models');
 
-const base = 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/';
-const files = [
-    {
-        name: 'en-ru-uk.tzf',
-        size: 38257705,
-        downloadSize: 33400935,
-        hash: '78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69',
-        compressed: '5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53',
-    },
-    {
-        name: 'silero_vad.onnx',
-        size: 2204103,
-        downloadSize: 1936861,
-        hash: 'f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31',
-        compressed: '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13',
-    },
-];
-// Reuse verified speech files after the product rename. No migration or second download needed.
-const cacheRoot = process.env.LOCALAPPDATA || require('node:os').homedir();
-const legacyDirectory = path.join(cacheRoot, 'NeuroCue AI', 'models', 'tinyasr-v10');
-const directory = existsSync(legacyDirectory) ? legacyDirectory : path.join(cacheRoot, 'Cheatcode-Ai', 'models', 'tinyasr-v10');
 const appRoot = path.resolve(__dirname, '../..');
-const binDir = path.basename(appRoot) === 'app.asar' ? path.dirname(appRoot) : path.join(appRoot, 'out/asr/release');
+const packaged = path.basename(appRoot) === 'app.asar';
+const binDir = packaged ? path.dirname(appRoot) : path.join(appRoot, 'out/asr/release');
 const executable = path.join(binDir, 'cheatcode-asr.exe');
-
-async function verify(file, size, hash) {
-    try {
-        if ((await fs.stat(file)).size !== size) return false;
-        const digest = createHash('sha256');
-        for await (const chunk of createReadStream(file)) digest.update(chunk);
-        return digest.digest('hex') === hash;
-    } catch {
-        return false;
-    }
-}
+const bundle = packaged ? binDir : path.join(appRoot, 'out/asr/models');
+const locations = [bundle, ...caches];
+const supported = process.platform === 'win32' && process.arch === 'x64';
 
 async function modelState() {
-    if (process.platform !== 'win32' || process.arch !== 'x64') return { supported: false };
-    const ready = await Promise.all(files.map(f => verify(path.join(directory, f.name), f.size, f.hash)));
-    return { supported: true, installed: ready.every(Boolean) };
+    if (!supported) return { supported: false };
+    const paths = await resolveModels(locations);
+    return { supported, installed: !!paths, bundled: !!paths && paths.every(file => path.dirname(file) === bundle) };
 }
 
 async function install() {
-    await fs.mkdir(directory, { recursive: true });
-    for (const f of files) {
-        const dest = path.join(directory, f.name);
-        if (await verify(dest, f.size, f.hash)) continue;
-        const temp = dest + '.' + randomUUID();
-        const gz = temp + '.gz';
-        try {
-            const response = await fetch(base + f.name + '.gz', { signal: AbortSignal.timeout(180000) });
-            if (!response.ok || !response.body) throw new Error('Model server returned HTTP ' + response.status);
-            let received = 0;
-            await pipeline(
-                response.body,
-                async function* (chunks) {
-                    for await (const chunk of chunks) {
-                        received += chunk.length;
-                        if (received > f.downloadSize) throw new Error('Unexpected TinyASR file size.');
-                        yield chunk;
-                    }
-                },
-                createWriteStream(gz, { flags: 'wx' })
-            );
-            if (!(await verify(gz, f.downloadSize, f.compressed))) throw new Error('TinyASR download verification failed.');
-            await pipeline(createReadStream(gz), createGunzip(), createWriteStream(temp, { flags: 'wx' }));
-            if (!(await verify(temp, f.size, f.hash))) throw new Error('TinyASR model verification failed.');
-            await fs.rename(temp, dest);
-        } finally {
-            await Promise.all([gz, temp].map(file => fs.rm(file, { force: true })));
-        }
-    }
+    const state = await modelState();
+    if (!supported || state.installed) return state;
+    await prepareModels(caches[0], [bundle, ...caches.slice(1)]);
     return modelState();
 }
 
@@ -108,17 +51,13 @@ function createEngine() {
     }
 
     async function start() {
-        const state = await modelState();
+        const paths = supported && (await resolveModels(locations));
         if (failure) throw failure;
-        if (!state.installed) throw new Error('Download the TinyASR English model before starting.');
-        child = spawn(
-            executable,
-            files.map(f => path.join(directory, f.name)),
-            {
-                windowsHide: true,
-                stdio: ['pipe', 'pipe', 'ignore'],
-            }
-        );
+        if (!paths) throw new Error('Repair the TinyASR English files under AI connection → Speech.');
+        child = spawn(executable, paths, {
+            windowsHide: true,
+            stdio: ['pipe', 'pipe', 'ignore'],
+        });
         const ready = new Promise((resolve, reject) => {
             startup = { resolve, reject };
         });

@@ -808,12 +808,13 @@ export class MainView extends LitElement {
                         ? 'English audio stays on this PC unless TinyASR fails. Your backup API then receives audio until the session ends.'
                         : 'English audio stays on this PC, even if TinyASR fails.'}
                         Transcripts go to your response API.</div>
-                    <div class="form-hint ${this._asr.installed ? 'verified' : ''}" role="status">${this._asr.installed ? '✓ English model verified · TinyASR + Silero VAD'
+                    <div class="form-hint ${this._asr.installed ? 'verified' : ''}" role="status">${this._asr.installed
+                        ? this._asr.bundled ? '✓ English included and verified · TinyASR + Silero VAD' : '✓ English model verified · TinyASR + Silero VAD'
                         : this._asr.checking ? 'Checking English speech files…'
                         : this._asr.supported === false ? 'Requires Windows x64.'
                         : this._asr.busy ? 'Downloading and verifying English speech files…'
                         : html`<button type="button" class="mode-link" @click=${this._downloadAsr} ?disabled=${this._connecting}>
-                            Download English model + VAD (34 MiB)</button>`}</div>
+                            Repair English speech files (up to 34 MiB)</button>`}</div>
                     ${this._asr.error ? html`<div role="alert">${this._asr.error}</div>` : ''}
                 ` : ''}
             </div>

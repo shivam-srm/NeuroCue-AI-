@@ -1,6 +1,8 @@
 Cheatcode-Ai ASR uses the TinyASR Rust library and English model under Apache 2.0.
 https://github.com/dkaraush/tinyasr
 https://huggingface.co/TelegramMessenger/TinyASR
+The Windows x64 package includes en-ru-uk.tzf and silero_vad.onnx from
+https://huggingface.co/TelegramMessenger/TinyASR/tree/688bb321efd4609a4ff1378647faba0a6ce4e48e/models
 The Apache license is included in TinyASR-LICENSE.txt.
 
 Voice activity detection uses Silero VAD.
