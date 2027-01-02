@@ -16,6 +16,12 @@
 
 **Cheatcode-Ai** turns spoken questions into text and suggests replies in a desktop overlay. You can also type a question, ask about a chart or code on your screen, and revisit saved answers in History. Choose your own AI provider or run local models on your computer.
 
+## How it works
+
+In [Hybrid mode](#hybrid-transcription-on-windows-x64) on Windows x64, TinyASR transcribes English speech on your PC. Cheatcode-Ai sends the final text to your answer model. If TinyASR fails, the backup API receives the affected audio and subsequent speech until you end the session.
+
+[![Session workflow showing how speech and typed questions reach the answer model, while screenshots go to screen analysis. Both paths display replies in the overlay and save them in History.](docs/workflow.png)](docs/workflow.png)
+
 ## What's new in v0.9.5
 
 The Windows x64 installer includes the English TinyASR model and Silero voice activity detector. Choose **Home → AI connection → Custom API → Speech** to use them immediately. The app checks both files before use. No separate speech download is needed on a new PC.
